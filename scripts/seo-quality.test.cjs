@@ -7,16 +7,19 @@ const os = require('node:os');
 const path = require('node:path');
 const { buildStagingArtifact } = require('./build-staging-artifact.cjs');
 const { assemble: buildCloudflareArtifact } = require('./build-cloudflare-pages.cjs');
+const { POLICY_FILES, STAGING_RELATIVE, evaluatePolicyApproval } = require('./legal-policy-approval.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOMAIN = 'https://modiholidays.in';
 const catalogue = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/packages.json'), 'utf8'));
+const legalApproval = evaluatePolicyApproval(ROOT);
 const publicRootPages = fs.readdirSync(ROOT).filter(file => file.endsWith('.html') && !['admin.html', 'homepage-prototype.html'].includes(file));
 const tourFiles = catalogue.filter(pkg => pkg.published !== false).map(pkg => path.join('tours', `${pkg.slug}.html`));
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const decodeHtml = value => value.replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>');
 const physicalPageForUrl = value => {
   const pathname = decodeURIComponent(new URL(value).pathname).replace(/^\/+/, '');
+  if (legalApproval.approved && POLICY_FILES.includes(`${pathname}.html`)) return path.join(ROOT, STAGING_RELATIVE, `${pathname}.html`);
   return path.join(ROOT, pathname ? `${pathname.replace(/\/$/, '')}.html` : 'index.html');
 };
 
@@ -91,8 +94,9 @@ test('production sitemap includes only indexable self-canonical public URLs', ()
   assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
   assert.equal(urls.length, new Set(urls).size, 'duplicate sitemap URL');
-  assert.equal(urls.length, 149, 'expected nine indexable static pages plus 140 tour pages');
-  assert.ok(!urls.some(url => /terms\.html|cancellation\.html|privacy\.html|package\.html|404\.html|admin\.html/.test(url)));
+  assert.equal(urls.length, 149 + (legalApproval.approved ? POLICY_FILES.length : 0), 'expected base public pages plus approved legal pages and tours');
+  assert.ok(!urls.some(url => /(?:terms|cancellation|privacy)\.html|package\.html|404\.html|admin\.html/.test(url)));
+  if (legalApproval.approved) for (const page of POLICY_FILES) assert.ok(urls.includes(`${DOMAIN}/${page.replace(/\.html$/, '')}`));
   const titles = new Set();
   const descriptions = new Set();
   for (const pkg of catalogue) assert.ok(urls.includes(`${DOMAIN}/tours/${pkg.slug}`), `package missing from sitemap: ${pkg.slug}`);

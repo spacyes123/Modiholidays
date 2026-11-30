@@ -4,12 +4,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { POLICY_FILES, evaluatePolicyApproval } = require('./legal-policy-approval.cjs');
 
 const root = path.resolve(__dirname, '..');
 const dist = process.env.MH_PUBLIC_ARTIFACT_DIR || path.join(root, 'dist');
 const packages = JSON.parse(fs.readFileSync(path.join(dist, 'assets/packages.json'), 'utf8'));
 const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+const legalApproval = evaluatePolicyApproval(root);
 const uncleared = [
   'f89b15baf6d11ede.webp', 'e0c10fecd0a1d461.webp', '8a5168c0a0034d70.webp',
   '543917baf6ca7c4b.webp', 'f27ed012b0617351.webp', '73b13e168af9ad70.webp',
@@ -40,9 +42,10 @@ test('Cloudflare artifact contains all published catalogue pages and approved ho
   assert.match(homepage, /#55234B|#F39A24/i);
 });
 
-test('artifact contains 149 unique indexable sitemap URLs with canonical files', () => {
-  assert.equal(urls.length, 149);
-  assert.equal(new Set(urls).size, 149);
+test('artifact contains all unique indexable sitemap URLs with canonical files', () => {
+  const expectedUrls = 149 + (legalApproval.approved ? POLICY_FILES.length : 0);
+  assert.equal(urls.length, expectedUrls);
+  assert.equal(new Set(urls).size, expectedUrls);
   for (const value of urls) {
     const url = new URL(value);
     assert.equal(url.origin, 'https://modiholidays.in');
@@ -80,7 +83,7 @@ test('artifact contains 149 unique indexable sitemap URLs with canonical files',
   }
 });
 
-test('artifact excludes admin, private configuration, inactive policies and review material', () => {
+test('artifact excludes admin/private material and gates all three policies on exact-version owner approval', () => {
   const files = filesBelow(dist).map(file => file.replaceAll('\\', '/'));
   assert.ok(!fs.existsSync(path.join(dist, 'admin.html')));
   assert.ok(!fs.existsSync(path.join(dist, 'admin-app')));
@@ -95,8 +98,8 @@ test('artifact excludes admin, private configuration, inactive policies and revi
   for (const name of ['icon-32.png', 'icon-48.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest']) {
     assert.ok(!files.includes(`assets/brand/${name}`), `obsolete favicon resource must remain unpublished: ${name}`);
   }
-  for (const page of ['terms.html', 'cancellation.html', 'privacy.html', 'homepage-prototype.html']) {
-    assert.ok(!fs.existsSync(path.join(dist, page)), `${page} must not be published`);
+  for (const page of [...POLICY_FILES, 'homepage-prototype.html']) {
+    assert.equal(fs.existsSync(path.join(dist, page)), legalApproval.approved && POLICY_FILES.includes(page), `${page} publication does not match approval state`);
   }
   for (const filename of uncleared) assert.ok(!files.includes(`assets/bespoke/${filename}`), `${filename} must remain excluded`);
   assert.ok(files.includes('assets/bespoke/d3ecc59c78c187be.webp'), 'approved hero must remain');
@@ -112,5 +115,6 @@ test('artifact excludes admin, private configuration, inactive policies and revi
     const contents = fs.readFileSync(path.join(dist, file), 'utf8');
     assert.doesNotMatch(contents, /SUPABASE_SERVICE_ROLE_KEY|TURNSTILE_SECRET_KEY|INGRESS_SECRET|BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY/i, file);
     assert.doesNotMatch(contents, /href=["'](?:\.\.\/)?(?:terms|cancellation|privacy)\.html(?:[?#][^"']*)?["']/i, file);
+    if (!legalApproval.approved) assert.doesNotMatch(contents, /href=["']\/(?:terms|cancellation|privacy)(?:[?#][^"']*)?["']/i, file);
   }
 });

@@ -5,6 +5,7 @@
 // It deliberately never rebuilds package content or touches admin-app/admin.html.
 const fs = require('node:fs');
 const path = require('node:path');
+const { approvedPolicyPages } = require('./legal-policy-approval.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOMAIN = 'https://modiholidays.in';
@@ -340,6 +341,15 @@ function rebuildSitemap() {
     if (/name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
     const canonical = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i)?.[1];
     if (canonical?.startsWith(`${DOMAIN}/`)) urls.add(canonical);
+  }
+  const approvedPolicies = approvedPolicyPages(ROOT);
+  if (approvedPolicies) {
+    for (const [name, html] of Object.entries(approvedPolicies)) {
+      const canonical = html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i)?.[1];
+      const expected = `${DOMAIN}/${name.replace(/\.html$/, '')}`;
+      if (canonical !== expected) throw new Error(`Approved policy canonical mismatch: ${name}`);
+      urls.add(canonical);
+    }
   }
   const body = [...urls].sort().map(url => `<url><loc>${escapeHtml(url)}</loc></url>`).join('\n');
   fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`, 'utf8');
