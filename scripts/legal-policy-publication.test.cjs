@@ -129,3 +129,31 @@ test('local review build serves all three extensionless routes and footer links'
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });
+test('owner-authorised public identity and complaint process are present while exact-version approval remains pending', () => {
+  const root = path.resolve(__dirname, '..');
+  const stage = path.join(root, STAGING_RELATIVE);
+  const manifest = JSON.parse(fs.readFileSync(path.join(stage, 'approval.json'), 'utf8'));
+  assert.equal(manifest.status, 'pending_owner_approval');
+  assert.equal(manifest.approvedAt, null);
+  assert.equal(manifest.approvalReference, null);
+  assert.equal(manifest.ownerConfirmedDisclosures.principalBusinessAddressVerified, false);
+  assert.match(manifest.ownerConfirmedDisclosures.scope, /does not approve or activate these exact policies/);
+  for (const file of POLICY_FILES) {
+    const html = fs.readFileSync(path.join(stage, file), 'utf8');
+    assert.equal(sha256File(path.join(stage, file)), manifest.documentHashes[file], `${file} approval hash`);
+    assert.match(html, /Harsh Modi/);
+    assert.match(html, /Proprietor &amp; Grievance Officer/);
+    assert.match(html, /modiholidays15@gmail\.com/);
+    assert.match(html, /\+91 76660 18401/);
+    assert.match(html, /Correspondence address:/i);
+    assert.doesNotMatch(html, /principal (?:business|place of business) address/i);
+    assert.match(html, /48 hours/i);
+    assert.match(html, /one month/i);
+    assert.match(html, /1 January 2027/);
+    assert.match(html, /copy of the complaint as recorded/i);
+    assert.match(html, /\[Effective date pending owner approval\]/);
+    for (const route of ['/privacy', '/terms', '/cancellation']) assert.match(html, new RegExp(`href=["']${route}["']`));
+  }
+  const privacy = fs.readFileSync(path.join(stage, 'privacy.html'), 'utf8');
+  assert.match(privacy, /no CRM submission endpoint enabled/i);
+});
