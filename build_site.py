@@ -74,7 +74,9 @@ FOOTER = (ROOT/'templates/public-footer.html').read_text(encoding='utf-8-sig')
 FOOTER = contacts(FOOTER)
 FOOTER = re.sub(r'href="mailto:hello@modiholidays.in"', '', FOOTER)
 def footer(prefix=''):
-    return re.sub(r'(href|src)="(?!https?:|mailto:|tel:|#)([^"]+)"',lambda m:f'{m[1]}="{prefix}{m[2]}"',FOOTER)
+    # Prefix only page-relative references. Root-relative routes (including legal
+    # policy routes) and protocol-relative URLs must remain unchanged on tour pages.
+    return re.sub(r'(href|src)="(?!https?:|mailto:|tel:|#|/)([^"]+)"',lambda m:f'{m[1]}="{prefix}{m[2]}"',FOOTER)
 
 def metadata(text, file):
     prefix='../' if file.startswith('tours/') else ''

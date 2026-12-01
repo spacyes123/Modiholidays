@@ -89,6 +89,14 @@ test('public internal links and local image assets resolve', () => {
   }
 });
 
+test('nested tour footer keeps legal routes root-relative without double-slash paths', () => {
+  const html = read('tours/kashmir-family-discovery-mh-001.html');
+  for (const route of ['/privacy', '/terms', '/cancellation']) {
+    assert.equal([...html.matchAll(new RegExp(`href=["']${route}["']`, 'g'))].length, 1, `nested footer must link to ${route}`);
+  }
+  assert.doesNotMatch(html, /href=["']\.\.\/\/(?:privacy|terms|cancellation)(?:[?#][^"']*)?["']/i, 'nested footer must not generate parent-relative double-slash policy paths');
+});
+
 test('production sitemap includes only indexable self-canonical public URLs', () => {
   const sitemap = read('sitemap.xml');
   assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
