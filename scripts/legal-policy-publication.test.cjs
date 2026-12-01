@@ -6,6 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const ROOT = path.resolve(__dirname, '..');
 const { markdownBody } = require('./prepare-legal-publication.cjs');
 const { POLICY_FILES, STAGING_RELATIVE, APPROVAL_RELATIVE, sha256File, evaluatePolicyApproval, publicLegalHtml } = require('./legal-policy-approval.cjs');
 const { placePolicyPages } = require('./build-cloudflare-pages.cjs');
@@ -64,6 +65,32 @@ test('legal publication is closed by default and opens only for exact owner-appr
   }
 });
 
+test('staged owner-reviewed pages use the proposed effective date and remain approval-gated by exact hashes', () => {
+  const stage = path.join(ROOT, STAGING_RELATIVE);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, APPROVAL_RELATIVE), 'utf8'));
+  assert.equal(manifest.proposedEffectiveDate, '2026-12-01');
+  assert.ok(['pending_owner_approval', 'owner_approved'].includes(manifest.status));
+  if (manifest.status === 'pending_owner_approval') {
+    assert.equal(manifest.approvedAt, null);
+    assert.equal(manifest.approvalReference, null);
+    assert.equal(evaluatePolicyApproval(ROOT).approved, false);
+  } else {
+    assert.equal(evaluatePolicyApproval(ROOT).approved, true);
+  }
+
+  for (const file of POLICY_FILES) {
+    const fullPath = path.join(stage, file);
+    const html = fs.readFileSync(fullPath, 'utf8');
+    assert.equal(manifest.documentHashes[file], sha256File(fullPath), `${file} hash must match the exact reviewed copy`);
+    assert.match(html, /Effective date:<\/strong> 1 December 2026/, `${file} proposed date`);
+    assert.doesNotMatch(html, /\[Effective date pending owner approval\]/i, `${file} must not show a placeholder date`);
+    assert.match(html, /Harsh Modi/, `${file} authorised proprietor/grievance identity`);
+    assert.match(html, /Proprietor &amp; Grievance Officer/, `${file} authorised designation`);
+    assert.match(html, /modiholidays15@gmail\.com/, `${file} public grievance email`);
+    assert.match(html, /\+91 76660 18401/, `${file} public WhatsApp contact`);
+  }
+});
+
 test('artifact publisher strips review controls only for approved pages and keeps review output noindex', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'modi-policy-output-'));
   const deploy = path.join(temp, 'deploy');
@@ -75,6 +102,7 @@ test('artifact publisher strips review controls only for approved pages and keep
     const published = fs.readFileSync(path.join(deploy, 'terms.html'), 'utf8');
     assert.doesNotMatch(published, /noindex|MH_POLICY_REVIEW_PENDING/);
     assert.match(published, /href="\/terms"/);
+    assert.match(published, /rel="icon"[^>]+favicon-light-32\.png/);
 
     assert.equal(placePolicyPages(review, null, pages, 'review'), 3);
     assert.ok(fs.existsSync(path.join(review, 'privacy', 'index.html')));
@@ -122,6 +150,43 @@ test('local review build serves all three extensionless routes and footer links'
         assert.match(html, new RegExp(`href=["']${requiredLink}["']`), `/${route} footer missing ${requiredLink}`);
         const linked = await fetch(`http://127.0.0.1:${address.port}${requiredLink}`);
         assert.equal(linked.status, 200, `${requiredLink} from /${route} footer`);
+      }
+    }
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('actual staged policy pages resolve on extensionless review routes with all footer links', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'modi-staged-policy-review-'));
+  const review = path.join(temp, 'dist-legal-review');
+  fs.mkdirSync(review);
+  const pages = Object.fromEntries(POLICY_FILES.map(file => [file, fs.readFileSync(path.join(ROOT, STAGING_RELATIVE, file), 'utf8')]));
+  placePolicyPages(review, null, pages, 'review');
+  const server = http.createServer((request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname).replace(/^\/+/, '');
+    const file = path.join(review, pathname || 'index.html', 'index.html');
+    if (!fs.existsSync(file)) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(fs.readFileSync(file));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    for (const [route, file] of [['privacy', 'privacy.html'], ['terms', 'terms.html'], ['cancellation', 'cancellation.html']]) {
+      const response = await fetch(`http://127.0.0.1:${address.port}/${route}`);
+      assert.equal(response.status, 200, `/${route}`);
+      const html = await response.text();
+      assert.match(html, new RegExp(`<link rel="canonical" href="https://modiholidays\\.in/${route}">`));
+      assert.match(html, /name="robots" content="noindex,nofollow"/);
+      assert.match(html, /1 December 2026/);
+      assert.match(html, /Harsh Modi/);
+      assert.match(html, /Proprietor &amp; Grievance Officer/);
+      assert.equal(html.includes(`[Effective date pending owner approval]`), false, file);
+      for (const target of ['/privacy', '/terms', '/cancellation']) {
+        assert.match(html, new RegExp(`href=["']${target}["']`), `${file} footer missing ${target}`);
+        assert.equal((await fetch(`http://127.0.0.1:${address.port}${target}`)).status, 200, `${target} linked from ${file}`);
       }
     }
   } finally {

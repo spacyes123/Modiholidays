@@ -90,7 +90,10 @@ test('public internal links and local image assets resolve', () => {
 });
 
 test('nested tour footer keeps legal routes root-relative without double-slash paths', () => {
-  const html = read('tours/kashmir-family-discovery-mh-001.html');
+  const artifact = process.env.MH_PUBLIC_ARTIFACT_DIR || path.join(ROOT, 'dist');
+  const tourPage = path.join(artifact, 'tours', 'kashmir-family-discovery-mh-001.html');
+  assert.ok(fs.existsSync(tourPage), 'run the strict Cloudflare artifact build before footer route checks');
+  const html = fs.readFileSync(tourPage, 'utf8');
   for (const route of ['/privacy', '/terms', '/cancellation']) {
     assert.equal([...html.matchAll(new RegExp(`href=["']${route}["']`, 'g'))].length, 1, `nested footer must link to ${route}`);
   }
@@ -288,7 +291,7 @@ test('staging artifact stays crawlable for noindex discovery and omits private/n
   }
 });
 
-test('Cloudflare production artifact excludes admin, private files, inactive policies and uncleared review photos', () => {
+test('Cloudflare production artifact includes exactly approved policies and excludes private files and uncleared review photos', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'modi-cloudflare-test-'));
   const output = path.join(temp, 'dist');
   try {
@@ -298,10 +301,11 @@ test('Cloudflare production artifact excludes admin, private files, inactive pol
     assert.doesNotMatch(headers, /modiholidays\.in/i, 'staging noindex rules must not match production');
     const result = buildCloudflareArtifact(output);
     assert.equal(result.tourPages, 140);
-    assert.equal(result.sitemapUrls, 149);
-    for (const file of ['admin.html', 'terms.html', 'cancellation.html', 'privacy.html', 'CNAME']) {
+    assert.equal(result.sitemapUrls, 149 + (legalApproval.approved ? POLICY_FILES.length : 0));
+    for (const file of ['admin.html', 'CNAME']) {
       assert.ok(!fs.existsSync(path.join(output, file)), `${file} must not be published`);
     }
+    for (const file of POLICY_FILES) assert.equal(fs.existsSync(path.join(output, file)), legalApproval.approved, `${file} publication must match exact-version approval`);
     assert.ok(!fs.existsSync(path.join(output, 'admin-app')));
     assert.equal(fs.readFileSync(path.join(output, '_headers'), 'utf8'), headers, 'Cloudflare artifact must include staging-only response headers');
     for (const file of [
@@ -320,6 +324,16 @@ test('Cloudflare production artifact excludes admin, private files, inactive pol
       assert.ok(fs.existsSync(path.join(output, file)), `${file} must remain in the public artifact`);
       const html = fs.readFileSync(path.join(output, file), 'utf8');
       assert.doesNotMatch(html, /href=["'](?:\.\.\/)?(?:terms|cancellation|privacy)\.html(?:[?#][^"']*)?["']/i);
+    }
+    const collectHtml = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+      const file = path.join(directory, entry.name);
+      return entry.isDirectory() ? collectHtml(file) : (entry.isFile() && entry.name.endsWith('.html') ? [file] : []);
+    });
+    for (const file of collectHtml(output)) {
+      const html = fs.readFileSync(file, 'utf8');
+      for (const route of ['/privacy', '/terms', '/cancellation']) {
+        assert.equal((html.match(new RegExp(`href=["']${route}["']`, 'g')) || []).length, legalApproval.approved ? 1 : 0, `${path.relative(output, file)} footer link ${route}`);
+      }
     }
     assert.equal(fs.existsSync(path.join(output, 'sitemap.xml')), true);
   } finally {

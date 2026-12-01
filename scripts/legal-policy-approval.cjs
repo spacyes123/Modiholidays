@@ -51,10 +51,15 @@ function approvedPolicyPages(root) {
 }
 
 function publicLegalHtml(html) {
-  return html
+  let published = html
     .replace(/<!--\s*MH_POLICY_REVIEW_PENDING:[\s\S]*?-->/gi, '')
     .replace(/<meta\s+name=["']robots["']\s+content=["'][^"']*noindex[^"']*["']\s*\/?>/gi, '')
     .replace(/\s*<meta\s+name=["']robots["']\s+content=["'][^"']*["']\s*\/?>/gi, '');
+  if (!/\brel=["']icon["']/i.test(published)) {
+    const icons = '<meta name="theme-color" content="#55234B"><link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-light-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/favicon-light-16.png" media="(prefers-color-scheme: light)"><link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-light-32.png" media="(prefers-color-scheme: light)"><link rel="icon" type="image/png" sizes="48x48" href="/assets/brand/favicon-light-48.png" media="(prefers-color-scheme: light)"><link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/favicon-dark-16.png" media="(prefers-color-scheme: dark)"><link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-dark-32.png" media="(prefers-color-scheme: dark)"><link rel="icon" type="image/png" sizes="48x48" href="/assets/brand/favicon-dark-48.png" media="(prefers-color-scheme: dark)"><link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png"><link rel="manifest" href="/assets/brand/site-v2.webmanifest">';
+    published = published.replace(/<\/head>/i, `${icons}</head>`);
+  }
+  return published;
 }
 
 module.exports = { POLICY_FILES, STAGING_RELATIVE, APPROVAL_RELATIVE, sha256File, evaluatePolicyApproval, approvedPolicyPages, publicLegalHtml };

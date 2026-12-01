@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "status": "owner_approved",
+  "approvedAt": "2026-12-01",
+  "approvalReference": "Explicit proprietor approval in the owner instruction dated 2026-12-01 for the exact SHA-256 versions recorded in documentHashes.",
+  "documentHashes": {
+    "privacy.html": "271be0e76fa0690c957222e603213a53fedce44903ce3dd7ab25e89fd7f1ecfb",
+    "terms.html": "2fefd0d88a23002de53c88fe4ec5a8322489eee75dc4890eead38923cde27419",
+    "cancellation.html": "40f8372ef7cdaf71e50501c7e18362f36dd1a70224df7ceecd88e94fe50a495f"
+  },
+  "ownerConfirmedDisclosures": {
+    "scope": "Owner-confirmed business disclosures and explicit approval of these exact policy versions for publication effective 1 December 2026; this record does not represent independent legal counsel sign-off.",
+    "business": "Modi Holidays",
+    "legalStructure": "Sole proprietorship",
+    "proprietor": "Harsh Modi",
+    "grievanceOfficer": "Harsh Modi",
+    "designation": "Proprietor & Grievance Officer",
+    "email": "modiholidays15@gmail.com",
+    "whatsapp": "+91 76660 18401",
+    "correspondenceAddress": "Modi House, 2/11, Pragati Society, Mahavir Nagar, Kandivali West, Mumbai – 400067, Maharashtra, India",
+    "principalBusinessAddressVerified": false
+  },
+  "proposedEffectiveDate": "2026-12-01",
+  "ownerApprovalEvidence": {
+    "source": "Owner instruction in this conversation",
+    "approvalDate": "2026-12-01",
+    "approvedDocumentHashes": {
+      "privacy.html": "271be0e76fa0690c957222e603213a53fedce44903ce3dd7ab25e89fd7f1ecfb",
+      "terms.html": "2fefd0d88a23002de53c88fe4ec5a8322489eee75dc4890eead38923cde27419",
+      "cancellation.html": "40f8372ef7cdaf71e50501c7e18362f36dd1a70224df7ceecd88e94fe50a495f"
+    },
+    "independentLegalCounselSignoff": false
+  }
+}

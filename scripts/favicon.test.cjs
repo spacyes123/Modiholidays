@@ -8,19 +8,24 @@ const { test } = require('node:test');
 
 const root = path.resolve(__dirname, '..');
 const brand = path.join(root, 'assets', 'brand');
-const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+const artifactCandidate = process.env.MH_PUBLIC_ARTIFACT_DIR || path.join(root, 'dist');
+const siteRoot = fs.existsSync(path.join(artifactCandidate, 'sitemap.xml')) ? artifactCandidate : root;
+const { POLICY_FILES, evaluatePolicyApproval } = require('./legal-policy-approval.cjs');
+const legalApproval = evaluatePolicyApproval(root);
+const sitemap = fs.readFileSync(path.join(siteRoot, 'sitemap.xml'), 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
 
 function pageFile(route) {
   return route === '/' ? 'index.html' : `${decodeURIComponent(route.slice(1)).replace(/\/$/, '')}.html`;
 }
 
-test('all 149 published pages reference the new theme-aware favicon set', () => {
-  assert.equal(routes.length, 149);
-  assert.equal(new Set(routes).size, 149);
+test('all public pages in the release sitemap reference the new theme-aware favicon set', () => {
+  const expectedPages = 149 + (legalApproval.approved ? POLICY_FILES.length : 0);
+  assert.equal(routes.length, expectedPages);
+  assert.equal(new Set(routes).size, expectedPages);
 
   for (const route of routes) {
-    const file = path.join(root, pageFile(route));
+    const file = path.join(siteRoot, pageFile(route));
     assert.ok(fs.existsSync(file), `Missing sitemap page ${route}`);
     const html = fs.readFileSync(file, 'utf8');
     assert.match(html, /<link\s+rel="icon"[^>]+favicon-light-32\.png"(?:\s|>)/, `${route} lacks a default favicon fallback`);
@@ -95,7 +100,7 @@ test('Cloudflare artifact includes the new icon set and omits legacy icon files'
 });
 
 test('published pages have no legacy icon references; unpublished pages retain their local resources', () => {
-  const htmlFiles = routes.map((route) => path.join(root, pageFile(route)))
+  const htmlFiles = routes.map((route) => path.join(siteRoot, pageFile(route)))
     .concat(path.join(root, '404.html'), path.join(root, 'package.html'));
   for (const file of htmlFiles) {
     assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /(?:icon-(?:32|48|180|192|512)\.png|site\.webmanifest)/, `${path.relative(root, file)} retains an obsolete icon link`);

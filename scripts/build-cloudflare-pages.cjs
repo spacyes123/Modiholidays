@@ -163,6 +163,9 @@ function assemble(outputArgument, options = {}) {
     }
   };
   collect(output);
+  if (fs.existsSync(path.join(output, 'owner-review-legal'))) {
+    throw new Error('Private owner-review documents must not be included in the public artifact');
+  }
   for (const file of allFiles) {
     const relative = path.relative(output, file);
     if (OMIT_FILE.test(path.basename(file))) throw new Error(`Private file included: ${relative}`);
