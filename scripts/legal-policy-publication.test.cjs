@@ -9,7 +9,7 @@ const test = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const { markdownBody } = require('./prepare-legal-publication.cjs');
 const { POLICY_FILES, STAGING_RELATIVE, APPROVAL_RELATIVE, sha256File, evaluatePolicyApproval, publicLegalHtml } = require('./legal-policy-approval.cjs');
-const { placePolicyPages } = require('./build-cloudflare-pages.cjs');
+const { assemble, placePolicyPages } = require('./build-cloudflare-pages.cjs');
 
 test('customer-facing renderer preserves wording and omits only draft metadata and internal publication holds', () => {
   const source = [
@@ -188,6 +188,64 @@ test('actual staged policy pages resolve on extensionless review routes with all
         assert.match(html, new RegExp(`href=["']${target}["']`), `${file} footer missing ${target}`);
         assert.equal((await fetch(`http://127.0.0.1:${address.port}${target}`)).status, 200, `${target} linked from ${file}`);
       }
+    }
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('published policy routes use root-relative shared assets and the homepage header/footer shell', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'modi-policy-public-assets-'));
+  const publicRoot = path.join(temp, 'dist');
+  assemble(publicRoot);
+  const mimeTypes = { '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+  const server = http.createServer((request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname).replace(/^\/+/, '');
+    const exact = path.join(publicRoot, pathname || 'index.html');
+    const file = fs.existsSync(exact) && fs.statSync(exact).isFile()
+      ? exact
+      : path.join(publicRoot, `${pathname}.html`);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { 'content-type': `${mimeTypes[path.extname(file)] || 'text/html'}; charset=utf-8` });
+    response.end(fs.readFileSync(file));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const home = await (await fetch(`${origin}/`)).text();
+    const about = await (await fetch(`${origin}/about`)).text();
+    const requiredShellClasses = ['site-header', 'header-inner', 'brand', 'menu-toggle', 'nav', 'site-footer', 'footer-grid', 'footer-bottom'];
+    for (const route of ['privacy', 'terms', 'cancellation']) {
+      const response = await fetch(`${origin}/${route}`);
+      assert.equal(response.status, 200, `/${route}`);
+      const html = await response.text();
+      for (const className of requiredShellClasses) {
+        const baseline = ['site-footer', 'footer-grid', 'footer-bottom'].includes(className) ? home : about;
+        assert.match(baseline, new RegExp(`class=["'][^"']*\\b${className}\\b`), `approved public shell missing ${className}`);
+        assert.match(html, new RegExp(`class=["'][^"']*\\b${className}\\b`), `/${route} missing shared ${className}`);
+      }
+      assert.match(html, /href="\/assets\/launch\.css"/);
+      assert.match(html, /href="\/assets\/brand\.css"/);
+      assert.match(html, /href="\/assets\/bespoke\/public\.css"/);
+      assert.match(html, /src="\/assets\/brand\/approved\/modi-holidays-logo-light-background\.png"/);
+      assert.match(html, /src="\/assets\/brand\/approved\/modi-holidays-logo-dark-background\.png"/);
+      assert.match(html, /src="\/assets\/main\.js"/);
+      assert.doesNotMatch(html, /(?:href|src|poster|data-src)=["'](?:\.\.?\/)*assets\//i, `/${route} has a route-relative asset URL`);
+
+      const assetUrls = [...html.matchAll(/(?:href|src|poster|data-src)=["'](\/assets\/[^"']+)["']/gi)].map(match => match[1]);
+      for (const assetUrl of new Set(assetUrls)) {
+        const assetResponse = await fetch(new URL(assetUrl, `${origin}/${route}`));
+        assert.equal(assetResponse.status, 200, `${route} asset ${assetUrl}`);
+      }
+    }
+
+    const brandCss = await (await fetch(`${origin}/assets/brand.css`)).text();
+    const publicCss = await (await fetch(`${origin}/assets/bespoke/public.css`)).text();
+    for (const css of [brandCss, publicCss]) {
+      const fontImport = css.match(/@import\s+url\(['"]?(https:\/\/fonts\.googleapis\.com\/[^)'"\s]+)['"]?\)/i)?.[1];
+      assert.ok(fontImport, 'shared CSS must retain the absolute Google Fonts stylesheet URL');
+      assert.equal(new URL(fontImport).origin, 'https://fonts.googleapis.com');
     }
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
