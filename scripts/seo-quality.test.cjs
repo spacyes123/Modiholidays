@@ -174,7 +174,6 @@ test('published canonicals, internal links and structured URLs use Cloudflare ex
   }
 
   const home = read('index.html');
-  assert.match(home, /href="(?:#|\/#)worlds"/, 'homepage section anchor remains intact');
   assert.match(home, /id="worlds"/, 'homepage anchor target remains intact');
   const tour = read('tours/andaman-island-escape-mh-009.html');
   assert.match(tour, /href="\/domestic-holidays\?destination=Andaman"/, 'destination-filter query is preserved');

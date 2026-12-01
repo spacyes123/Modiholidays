@@ -51,8 +51,12 @@ def photo(p, prefix='', hero=False):
             f'{E(m["author"] or "Wikimedia Commons contributor")} · {E(m["license"])}</a> '
             f'· <a href="{E(m["licenseUrl"])}">License</a> · Resized / cropped</figcaption></figure>')
 
-def card(p, prefix=''):
-    return (f'<article class="card" data-category="{E(p["category"])}" data-destination="{E(p["destination"])}" '
+def trip_days(p):
+    return int(p["duration"].split()[0])
+
+def card(p, prefix='', *, duration_filter=False):
+    duration_attr = f' data-days="{trip_days(p)}"' if duration_filter else ''
+    return (f'<article class="card" data-category="{E(p["category"])}" data-destination="{E(p["destination"])}"{duration_attr} '
             f'data-search="{E(" ".join([p["name"],p["destination"],p["summary"],*p["route"]]).lower(), quote=True)}">'
             + photo(p,prefix) + f'<div class="card-body"><div class="card-meta">{E(p["category"])} · {E(p["duration"])}</div>'
             f'<h3>{E(p["name"])}</h3><p>{E(" • ".join(p["route"]))}</p><a class="card-link" '
@@ -170,7 +174,10 @@ for path in ROOT.glob('*.html'):
         label={'packages.html':'All holiday packages','domestic-holidays.html':'Domestic holidays & pilgrimages','international-holidays.html':'International holidays','pilgrimage-tours.html':'Pilgrimage journeys'}[path.name]
         options=''.join(f'<option value="{E(c)}">{E(c)}</option>' for c in categories)
         dests=''.join(f'<option>{E(d)}</option>' for d in sorted({p['destination'] for p in packages}))
-        content=f'<main id="main"><section class="page-hero"><div class="container"><div class="breadcrumb"><a href="index.html">Home</a> / {label}</div><p class="kicker">Made for your kind of journey</p><h1>{label}</h1><p>Discover routes worth travelling. Choose a destination, explore a day-by-day itinerary and ask us to tailor the details to you.</p></div></section><section class="section"><div class="container"><div class="catalogue-heading"><h2>Find your next escape</h2><p id="catalogue-count" role="status">Showing {len(packages)} of {len(packages)} tours</p></div><div class="domestic-filter-bar"><label>Search tours<input id="catalogue-search" type="search" placeholder="Destination, package or city"></label><label>Destination<select id="catalogue-destination"><option value="">All destinations</option>{dests}</select></label><label>Tour type<select id="catalogue-category"><option value="">All {"categories" if len(categories)==3 else "tours"}</option>{options}</select></label></div><button class="btn btn-outline-dark" id="catalogue-reset" type="button">Reset filters</button><p id="catalogue-empty" hidden>No matching tours. Try another destination or reset your filters.</p><div class="grid grid-3 catalogue-grid" id="catalogue-list">'+''.join(card(p) for p in packages)+'</div><p class="note mt-2">All itineraries are planning suggestions. Prices, accommodation, activities and availability require a written quotation. No departure is guaranteed.</p></div></section></main>'
+        lengths = ''.join(f'<option value="{n}">{n} Days</option>' for n in sorted({trip_days(p) for p in packages}))
+        if any(trip_days(p) >= 12 for p in packages):
+            lengths += '<option value="12+">12+ Days</option>'
+        content=f'<main id="main"><section class="page-hero"><div class="container"><div class="breadcrumb"><a href="index.html">Home</a> / {label}</div><p class="kicker">Made for your kind of journey</p><h1>{label}</h1><p>Discover routes worth travelling. Choose a destination, explore a day-by-day itinerary and ask us to tailor the details to you.</p></div></section><section class="section"><div class="container"><div class="catalogue-heading"><h2>Find your next escape</h2><p id="catalogue-count" role="status">Showing {len(packages)} of {len(packages)} tours</p></div><div class="domestic-filter-bar"><label>Search tours<input id="catalogue-search" type="search" placeholder="Destination, package or city"></label><label>Destination<select id="catalogue-destination"><option value="">All destinations</option>{dests}</select></label><label>Tour type<select id="catalogue-category"><option value="">All {"categories" if len(categories)==3 else "tours"}</option>{options}</select></label><label>Trip duration<select id="catalogue-days"><option value="">All durations</option>{lengths}</select></label></div><button class="btn btn-outline-dark" id="catalogue-reset" type="button">Reset filters</button><p id="catalogue-empty" hidden>No matching tours. Try another destination or reset your filters.</p><div class="grid grid-3 catalogue-grid" id="catalogue-list">'+''.join(card(p, duration_filter=True) for p in packages)+'</div><p class="note mt-2">All itineraries are planning suggestions. Prices, accommodation, activities and availability require a written quotation. No departure is guaranteed.</p></div></section></main>'
         text=re.sub(r'<main.*?</main>',lambda _:content,text,count=1,flags=re.S)
         text=re.sub(r'<script[^>]*src="assets/catalogue.js"[^>]*></script>','',text)
         text=text.replace('</body>','<script defer src="assets/catalogue.js"></script></body>')

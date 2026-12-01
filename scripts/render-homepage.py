@@ -1,13 +1,249 @@
-"""Keep the approved public homepage authoritative during catalogue builds.
-
-The bespoke prototype remains a review artifact and must not replace index.html.
-"""
+"""Refresh catalogue-backed sections inside the approved public homepage."""
+import json
+import re
+from datetime import date, timedelta
+from html import escape
 from pathlib import Path
+from urllib.parse import urlencode
+
+from holiday_calendar_2027 import FEATURED, SOURCES, WINDOWS
 
 ROOT = Path(__file__).resolve().parents[1]
 APPROVED_HOME = ROOT / 'index.html'
+CATALOGUE = {
+    int(p['id'].split('-')[1]): p
+    for p in json.loads((ROOT / 'assets/packages.json').read_text())
+    if p.get('published', True)
+}
+PHOTOS = json.loads((ROOT / 'assets/image-manifest.json').read_text())
+WHATSAPP_NUMBER = '917666018401'
+DURATIONS = (5, 7, 10, 12)
+# Editorial ordering and sightseeing excerpts from the package day-by-day itineraries.
+HIGHLIGHTS = {
+    87: ('Sonamarg meadows', 'Gulmarg meadow'),
+    103: ('Fort Aguada', 'Basilica of Bom Jesus'),
+    80: ('Hadimba Temple', 'Solang Valley'),
+    70: ('Mandawa Fort', 'Nawalgarh havelis'),
+    107: ('Phi Phi Islands', 'Railay Beach'),
+    111: ('Mount Batur viewpoints', 'Seminyak beaches'),
+    1: ('Dal Lake', 'Nishat Bagh', 'Lidder River promenade'),
+    9: ('Cellular Jail', 'Corbyn’s Cove beach'),
+    11: ('Zangto Pelri Lhakhang', 'Paro'),
+    43: ('Kamakhya Temple', 'Brahmaputra riverfront'),
+    54: ('Tiger Hill', 'Ghoom Monastery', 'Batasia Loop'),
+    56: ('Amber Fort', 'City Palace', 'Jantar Mantar'),
+    12: ('Kamakhya Temple', 'Umananda Temple'),
+    18: ('Golden Temple', 'Jallianwala Bagh'),
+    20: ('Fort Kochi', 'Chinese fishing nets', 'Jew Town'),
+    32: ('Hatu Peak approach', 'Tabo'),
+    55: ('Shanti Stupa', 'Leh Palace'),
+    61: ('Mayureshwar Ganpati Temple', 'Siddhivinayak Ganpati Temple'),
+    31: ('Tiger Hill', 'Ghoom Monastery', 'Batasia Loop'),
+    33: ('Kamakhya Temple', 'Brahmaputra riverfront'),
+    59: ('Har Ki Pauri', 'Mansa Devi Temple'),
+    15: ('Har Ki Pauri', 'Mansa Devi Temple'),
+    22: ('Fort Kochi', 'Mattancherry Palace', 'Jew Town'),
+}
+TRENDING = (
+    ('Kashmir', 1, 'Lakes, Himalayan meadows and unhurried valley stays.'),
+    ('Kerala', 3, 'Backwaters, tea country and coastal journeys.'),
+    ('Himachal Pradesh', 2, 'Hill towns, mountain scenery and scenic drives.'),
+    ('Thailand', 107, 'Island viewpoints, beaches and limestone coastlines.'),
+    ('Bali', 111, 'Ubud, volcanic viewpoints and Seminyak sunsets.'),
+    ('Dubai', 104, 'City sightseeing and family escapes in the Emirates.'),
+)
+CRUISE_SOURCE = 'https://www.cordeliacruises.com/upcoming-cruises/itinerary?id=a9c85aab-c10e-48a2-a822-4365b0c51442'
 
-if not APPROVED_HOME.is_file():
-    raise SystemExit('Approved homepage index.html is missing.')
 
-print('Preserved the approved index.html; review prototype was not promoted.')
+def days(package):
+    return int(re.fullmatch(r'(\d+) Days? / \d+ Nights?', package['duration'])[1])
+
+
+def duration_label(duration):
+    return '12+ Days' if duration == 12 else f'{duration} Days'
+
+
+def duration_matches(duration):
+    matches = {key: p for key, p in CATALOGUE.items() if days(p) == duration or duration == 12 and days(p) >= 12}
+    order = dict.fromkeys([*HIGHLIGHTS, *matches])
+    return [(key, matches[key]) for key in order if key in matches]
+
+
+def whatsapp(message):
+    return 'https://wa.me/' + WHATSAPP_NUMBER + '?' + urlencode({'text': message})
+
+
+def enquiry(label, message, **context):
+    attrs = ''.join(f' data-{key.replace("_", "-")}="{escape(str(value))}"' for key, value in context.items())
+    return (f'<a class="btn btn-dark discovery-cta" href="{escape(whatsapp(message))}"'
+            f' data-enquiry="{escape(message)}"{attrs}>{escape(label)}</a>')
+
+
+def picture(package):
+    p = PHOTOS[package['id']]
+    return (f'<figure class="discovery-photo"><img src="{escape(p["small"])}" '
+            f'srcset="{escape(p["small"])} 640w, {escape(p["image"])} 1280w" sizes="(max-width: 560px) 100vw, '
+            f'(max-width: 900px) 50vw, 400px" width="1280" height="850" alt="{escape(p["alt"])}" '
+            f'loading="lazy" decoding="async"><figcaption><a href="{escape(p["source"])}">'
+            f'{escape(p["author"] or "Wikimedia Commons contributor")}</a> · '
+            f'<a href="{escape(p["licenseUrl"])}">{escape(p["license"])}</a> · Cropped</figcaption></figure>')
+
+
+def package_card(key, p):
+    message = (f'Hello Modi Holidays, I am interested in {p["name"]} ({p["id"]}) in {p["destination"]}, '
+               f'{p["duration"]}. Please share the itinerary, inclusions and available travel dates.')
+    return (f'<article class="discovery-card" data-tour="{p["id"]}" data-days="{days(p)}">{picture(p)}'
+            f'<div class="discovery-body"><p class="discovery-meta">{escape(p["destination"])} · {escape(p["duration"])}</p>'
+            f'<h3><a href="/tours/{escape(p["slug"])}">{escape(p["name"])}</a></h3>'
+            f'<p>{escape(" · ".join(HIGHLIGHTS.get(key, p["route"][:3])))}</p>'
+            f'{enquiry("Get My Itinerary", message, kind="package")}</div></article>')
+
+
+def duration_section():
+    tabs, panels = [], []
+    for duration in DURATIONS:
+        label = duration_label(duration)
+        selected = duration == DURATIONS[0]
+        tabs.append(f'<label><input type="radio" name="holiday-length" value="{duration}"'
+                    f' aria-controls="discovery-{duration}"{" checked" if selected else ""}><span>{label}</span></label>')
+        cards = ''.join(package_card(k, p) for k, p in duration_matches(duration)[:6])
+        if not cards:
+            cards = ('<p>We can plan a custom itinerary for this duration.</p>'
+                     + enquiry('Request a custom itinerary', f'Hello Modi Holidays, please help plan a {label} holiday.', kind='package'))
+        panels.append(f'<div id="discovery-{duration}" class="discovery-grid"{" hidden" if not selected else ""}>{cards}</div>')
+    return f'''<section class="section discovery" id="holiday-search" aria-labelledby="duration-heading">
+    <h2 id="duration-heading">Your Next Holiday Starts Here</h2>
+    <p class="sub">Choose how long you want to travel. We'll help you discover the perfect holiday.</p>
+    <fieldset class="discovery-tabs"><legend class="discovery-sr">Trip duration in days</legend>{''.join(tabs)}</fieldset>
+    <p id="duration-status" class="discovery-sr" role="status"></p>
+    {''.join(panels)}
+    <p class="discovery-links"><a id="view-all-tours" href="/packages">View All Tours</a></p>
+    </section>'''
+
+
+def trending_section():
+    cards = []
+    for name, key, description in TRENDING:
+        package = CATALOGUE[key]
+        destination = package['destination']
+        lengths = sorted({days(p) for p in CATALOGUE.values() if p['destination'] == destination})
+        link = '/packages?' + urlencode({'destination': destination})
+        cards.append(f'<article class="discovery-card">{picture(package)}<div class="discovery-body"><h3>{escape(name)}</h3>'
+                     f'<p>{escape(description)}</p><p class="discovery-meta">{", ".join(map(str, lengths))} days</p>'
+                     f'<a class="btn btn-dark discovery-cta" href="{escape(link)}">Explore Holidays'
+                     f'<span class="discovery-sr"> in {escape(name)}</span></a></div></article>')
+    return f'''<section class="section discovery" id="worlds" aria-labelledby="trending-heading">
+    <h2 id="trending-heading">Trending Escapes for 2027</h2>
+    <div class="discovery-grid">{''.join(cards)}</div></section>'''
+
+
+def window_card(window):
+    name, holiday, start, end, classification, ids = window
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    length = (last - first).days + 1
+    weekdays = sum((first + timedelta(days=i)).weekday() < 5 for i in range(length))
+    holiday_weekday = bool(holiday and date.fromisoformat(holiday).weekday() < 5)
+    baseline = weekdays - (holiday_weekday and classification == 'statutory')
+    leave = f'{baseline} days'
+    if holiday_weekday and classification not in ('statutory', 'school'):
+        leave += f' · {baseline - 1} if you have the holiday off'
+    options = [CATALOGUE[key] for key in ids]
+    assert all(5 <= days(p) <= length for p in options), name
+    names = ['Bali' if p['destination'] == 'Indonesia' else p['destination'] for p in options]
+    suggestions = ' · '.join(f'{dest} ({days(p)} days)' for dest, p in zip(names, options))
+    when = f'{first:%d %b %Y} – {last:%d %b %Y}'
+    classification_label, source = SOURCES[classification]
+    if holiday:
+        observed = f'<time datetime="{holiday}">{date.fromisoformat(holiday):%A, %d %b %Y}</time>'
+    else:
+        observed = 'Typically May–June'
+    message = (f'Hello Modi Holidays, I am interested in the {name} holiday window ({when}, {length} travel days). '
+               f'Please share suitable tours: {suggestions}.')
+    return (f'<article class="discovery-card"><div class="discovery-body"><h3>{escape(name)}</h3>'
+            f'<p class="discovery-meta">{observed} · {classification_label}</p><p><strong>{when}</strong> · {length} days</p>'
+            f'<p>Additional leave · {leave}</p><p>{escape(suggestions)}</p>'
+            f'{enquiry("I\'m Interested in These Dates", message, kind="window", destinations="|".join(names), durations="|".join(p["duration"] for p in options))}'
+            f'<small><a href="{escape(source)}">Holiday reference</a> · Checked 1 Dec 2026</small></div></article>')
+
+
+def calendar_section():
+    indexed = {window[0]: window for window in WINDOWS}
+    featured = ''.join(window_card(indexed[name]) for name in FEATURED)
+    more = ''.join(window_card(window) for window in WINDOWS if window[0] not in FEATURED)
+    return f'''<section class="discovery-band" id="holiday-calendar"><div class="section discovery">
+    <h2>Turn Public Holidays Into Memorable Journeys</h2>
+    <p class="sub">Suggested 2027 travel windows. Leave assumes Saturday and Sunday off and counts only the named holiday where it applies. Check your employer or school calendar. Ask us about itinerary availability for your dates.</p>
+    <div class="discovery-grid">{featured}</div>
+    <details class="discovery-calendar"><summary>View Full 2027 Holiday Calendar</summary><div class="discovery-grid">{more}</div></details>
+    </div></section>'''
+
+
+def scheduled_section():
+    cruise_message = ('Hello Modi Holidays, I am interested in the Cordelia Cruises Empress sailing from Mumbai '
+                      'on 11 June 2027, 4 days / 3 nights, visiting Goa and returning to Mumbai on 14 June. '
+                      'Please share itinerary details and cabin options.')
+    group_message = ('Hello Modi Holidays, I would like to register interest in a proposed 7-day Kashmir Family Discovery '
+                     'group trip during 8–14 May 2027. I understand this is an expression of interest.')
+    return f'''<section class="section discovery" id="scheduled-holidays"><h2>Explore Scheduled Holidays &amp; Cruises</h2>
+    <div class="discovery-grid discovery-pair">
+      <article class="discovery-card"><div class="discovery-body">
+        <p class="discovery-meta">Scheduled Cruises</p><h3>Cordelia Cruises · Empress</h3>
+        <p>Mumbai, Goa and a day at sea</p>
+        <p><strong>Departs Mumbai</strong> · <time datetime="2027-06-11">11 June 2027</time><br>Returns 14 June · 4 Days / 3 Nights</p>
+        {enquiry('Enquire About This Cruise', cruise_message, kind='cruise')}
+        <small><a href="{CRUISE_SOURCE}">Supplier itinerary</a> · Checked 1 Dec 2026</small>
+      </div></article>
+      <article class="discovery-card"><div class="discovery-body">
+        <p class="discovery-meta">Upcoming Group Tours · Gathering Interest</p><h3>Kashmir Family Discovery</h3>
+        <p><strong>Proposed window</strong> · 8–14 May 2027<br>7 Days / 6 Nights</p>
+        <p>Share your preferred dates and traveller count. This is an expression of interest. A booking requires written confirmation.</p>
+        {enquiry('Register My Interest', group_message, kind='group', destination='Kashmir', package='MH-001', window='8–14 May 2027', duration='7 Days / 6 Nights', source='homepage', departure_status='gathering_interest')}
+        <small><a href="/group-tours">Explore group holidays</a></small>
+      </div></article>
+    </div></section>'''
+
+
+TRUST_AND_CTA = '''<section class="story discovery-story" id="story">
+    <div class="story-copy"><p class="eyebrow">Since 2009</p><h2>Why Travel With Modi Holidays</h2>
+    <p>We curate holidays across India and beyond for families, couples and private groups. Tell us what you enjoy and how you like to travel. We’ll shape a clear itinerary and help you work through the practical details.</p>
+    <a class="text-link" href="/about">Our Story</a></div>
+    <div class="story-image"><img loading="lazy" decoding="async" src="assets/photos/mh-002.webp" alt="Himalayan hills above Manali" width="1280" height="850"></div>
+    </section>
+    <section class="quote" id="contact"><h2 class="serif">Your Perfect Holiday Is Just One Conversation Away</h2>
+    <p>Tell us where you want to go. We'll help you plan the journey.</p>
+    <button class="btn btn-dark" onclick="openEnquiry()">Plan My Holiday</button></section>'''
+
+DIALOG = '''<dialog class="discovery-dialog" id="discovery-enquiry" aria-labelledby="discovery-enquiry-title">
+    <form id="discovery-enquiry-form">
+      <button type="button" class="discovery-close" aria-label="Close enquiry">×</button>
+      <h2 id="discovery-enquiry-title">Plan My Holiday</h2>
+      <p id="discovery-enquiry-context"></p>
+      <label id="discovery-choice-label">Preferred destination
+        <select id="discovery-choice"></select>
+      </label>
+      <label id="discovery-dates-label">Preferred travel dates <span>(optional)</span>
+        <input id="discovery-dates" type="text" maxlength="100" placeholder="e.g. 8–14 May 2027">
+      </label>
+      <label id="discovery-travellers-label">Number of travellers <span>(optional)</span>
+        <input id="discovery-travellers" type="number" inputmode="numeric" min="1" max="100" step="1">
+      </label>
+      <label class="discovery-consent"><input type="checkbox" required> I agree to share these details with Modi Holidays in WhatsApp.</label>
+      <p>Review your message and press Send in WhatsApp.</p>
+      <button type="submit" class="btn btn-dark">Continue to WhatsApp</button>
+    </form>
+    </dialog>'''
+
+
+if __name__ == '__main__':
+    page = APPROVED_HOME.read_text()
+    start = '<!-- holiday-discovery:start -->'
+    end = '<!-- holiday-discovery:end -->'
+    before, marker, block = page.partition(start)
+    _, closing, after = block.partition(end)
+    if not marker or not closing:
+        raise SystemExit('Homepage discovery markers are missing.')
+    sections = '\n'.join((duration_section(), trending_section(), calendar_section(), scheduled_section(), TRUST_AND_CTA, DIALOG))
+    rendered = f'{before}{start}\n{sections}\n{end}{after}'
+    if rendered != page:
+        APPROVED_HOME.write_text(rendered)
+    print('Preserved the approved index.html shell and rendered holiday discovery from the catalogue.')
