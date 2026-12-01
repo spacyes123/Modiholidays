@@ -61,6 +61,16 @@ function publicLegalHtml(html) {
     /\b(href|src|poster|data-src)=(['"])(?:\.\.?\/)*assets\/([^'"?#]+)([?#][^'"]*)?\2/gi,
     (_match, attribute, quote, asset, suffix = '') => `${attribute}=${quote}/assets/${asset}${suffix}${quote}`
   );
+  // These staged documents include the brand layer but predate the shared
+  // structural stylesheet used by the site's navigation and footer layout.
+  if (!/\bhref=["']\/assets\/styles\.css(?:[?#][^"']*)?["']/i.test(published)) {
+    const baseStyles = '<link rel="stylesheet" href="/assets/styles.css">';
+    if (/\bhref=["']\/assets\/launch\.css(?:[?#][^"']*)?["']/i.test(published)) {
+      published = published.replace(/<link\b(?=[^>]*\bhref=["']\/assets\/launch\.css(?:[?#][^"']*)?["'])[^>]*>/i, `${baseStyles}$&`);
+    } else {
+      published = published.replace(/<\/head>/i, `${baseStyles}</head>`);
+    }
+  }
   if (!/\brel=["']icon["']/i.test(published)) {
     const icons = '<meta name="theme-color" content="#55234B"><link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-light-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/favicon-light-16.png" media="(prefers-color-scheme: light)"><link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-light-32.png" media="(prefers-color-scheme: light)"><link rel="icon" type="image/png" sizes="48x48" href="/assets/brand/favicon-light-48.png" media="(prefers-color-scheme: light)"><link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/favicon-dark-16.png" media="(prefers-color-scheme: dark)"><link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-dark-32.png" media="(prefers-color-scheme: dark)"><link rel="icon" type="image/png" sizes="48x48" href="/assets/brand/favicon-dark-48.png" media="(prefers-color-scheme: dark)"><link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png"><link rel="manifest" href="/assets/brand/site-v2.webmanifest">';
     published = published.replace(/<\/head>/i, `${icons}</head>`);

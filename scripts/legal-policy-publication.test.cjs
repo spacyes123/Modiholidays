@@ -225,6 +225,7 @@ test('published policy routes use root-relative shared assets and the homepage h
         assert.match(baseline, new RegExp(`class=["'][^"']*\\b${className}\\b`), `approved public shell missing ${className}`);
         assert.match(html, new RegExp(`class=["'][^"']*\\b${className}\\b`), `/${route} missing shared ${className}`);
       }
+      assert.match(html, /href="\/assets\/styles\.css"/, `/${route} must load the shared structural stylesheet`);
       assert.match(html, /href="\/assets\/launch\.css"/);
       assert.match(html, /href="\/assets\/brand\.css"/);
       assert.match(html, /href="\/assets\/bespoke\/public\.css"/);
