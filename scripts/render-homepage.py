@@ -10,6 +10,7 @@ from holiday_calendar_2027 import FEATURED, SOURCES, WINDOWS
 
 ROOT = Path(__file__).resolve().parents[1]
 APPROVED_HOME = ROOT / 'index.html'
+DESKTOP_TEMPLATE = ROOT / 'homepage-prototype.html'
 CATALOGUE = {
     int(p['id'].split('-')[1]): p
     for p in json.loads((ROOT / 'assets/packages.json').read_text())
@@ -111,7 +112,7 @@ def duration_section():
             cards = ('<p>We can plan a custom itinerary for this duration.</p>'
                      + enquiry('Request a custom itinerary', f'Hello Modi Holidays, please help plan a {label} holiday.', kind='package'))
         panels.append(f'<div id="discovery-{duration}" class="discovery-grid"{" hidden" if not selected else ""}>{cards}</div>')
-    return f'''<section class="section discovery" id="holiday-search" aria-labelledby="duration-heading">
+    return f'''<section class="section discovery" id="holiday-duration-discovery" aria-labelledby="duration-heading">
     <h2 id="duration-heading">Your Next Holiday Starts Here</h2>
     <p class="sub">Choose how long you want to travel. We'll help you discover the perfect holiday.</p>
     <fieldset class="discovery-tabs"><legend class="discovery-sr">Trip duration in days</legend>{''.join(tabs)}</fieldset>
@@ -132,7 +133,7 @@ def trending_section():
                      f'<p>{escape(description)}</p><p class="discovery-meta">{", ".join(map(str, lengths))} days</p>'
                      f'<a class="btn btn-dark discovery-cta" href="{escape(link)}">Explore Holidays'
                      f'<span class="discovery-sr"> in {escape(name)}</span></a></div></article>')
-    return f'''<section class="section discovery" id="worlds" aria-labelledby="trending-heading">
+    return f'''<section class="section discovery" id="trending-escapes" aria-labelledby="trending-heading">
     <h2 id="trending-heading">Trending Escapes for 2027</h2>
     <div class="discovery-grid">{''.join(cards)}</div></section>'''
 
@@ -235,15 +236,77 @@ DIALOG = '''<dialog class="discovery-dialog" id="discovery-enquiry" aria-labelle
 
 
 if __name__ == '__main__':
-    page = APPROVED_HOME.read_text()
-    start = '<!-- holiday-discovery:start -->'
-    end = '<!-- holiday-discovery:end -->'
-    before, marker, block = page.partition(start)
-    _, closing, after = block.partition(end)
-    if not marker or not closing:
-        raise SystemExit('Homepage discovery markers are missing.')
-    sections = '\n'.join((duration_section(), trending_section(), calendar_section(), scheduled_section(), TRUST_AND_CTA, DIALOG))
-    rendered = f'{before}{start}\n{sections}\n{end}{after}'
+    if not DESKTOP_TEMPLATE.exists() or not APPROVED_HOME.exists():
+        raise SystemExit('Desktop homepage template or SEO source page is missing.')
+
+    page = DESKTOP_TEMPLATE.read_text(encoding='utf-8')
+    seo_source = APPROVED_HOME.read_text(encoding='utf-8')
+    head_pattern = re.compile(
+        r'<title\b.*?</title>|<meta\b[^>]*>|'
+        r'<link\b(?=[^>]*\brel=["\'](?:canonical|icon|apple-touch-icon|manifest)["\'])[^>]*>|'
+        r'<script\b(?=[^>]*\btype=["\']application/ld\+json["\'])[^>]*>.*?</script>',
+        re.IGNORECASE | re.DOTALL,
+    )
+    seo_tags = head_pattern.findall(seo_source)
+    if not seo_tags:
+        raise SystemExit('Approved homepage SEO metadata could not be recovered.')
+    page = head_pattern.sub('', page)
+    discovery_stylesheet = '<link rel="stylesheet" href="/assets/bespoke/holiday-discovery.css">'
+    head_additions = ''.join(seo_tags) + discovery_stylesheet
+    page = page.replace('</head>', f'{head_additions}</head>', 1)
+
+    slots = {
+        '<!-- cloud-discovery:duration -->': duration_section(),
+        '<!-- cloud-discovery:trending -->': trending_section(),
+        '<!-- cloud-discovery:calendar -->': calendar_section(),
+        '<!-- cloud-discovery:scheduled -->': scheduled_section(),
+        '<!-- cloud-discovery:dialog -->': (
+            DIALOG + '\n<script defer src="/assets/bespoke/holiday-discovery.js"></script>'
+        ),
+    }
+    for slot, content in slots.items():
+        if page.count(slot) != 1:
+            raise SystemExit(f'Expected exactly one Desktop discovery insertion point: {slot}')
+        page = page.replace(slot, content, 1)
+
+    route_aliases = {
+        'about.html': '/about',
+        'domestic-holidays.html': '/domestic-holidays',
+        'international-holidays.html': '/international-holidays',
+        'group-tours.html': '/group-tours',
+        'packages.html': '/packages',
+        'package.html': '/package',
+        'pilgrimage-tours.html': '/pilgrimage-tours',
+        'plan-my-holiday.html': '/plan-my-holiday',
+        'contact.html': '/contact',
+        'privacy.html': '/privacy',
+        'terms.html': '/terms',
+        'cancellation.html': '/cancellation',
+    }
+    local_route = re.compile(
+        r'(?P<attribute>href|action)=(?P<quote>["\'])'
+        r'(?P<url>(?:\./)?(?:index|about|domestic-holidays|international-holidays|group-tours|'
+        r'packages|package|pilgrimage-tours|plan-my-holiday|contact|privacy|terms|cancellation|'
+        r'tours/[^?#]+)\.html(?P<suffix>[?#][^"\']*)?)'
+        r'(?P=quote)',
+        re.IGNORECASE,
+    )
+
+    def extensionless_route(match):
+        url = match.group('url')
+        route_name = url.removeprefix('./').split('?', 1)[0].split('#', 1)[0]
+        suffix = match.group('suffix') or ''
+        if route_name == 'index.html':
+            route = '/'
+        elif route_name.startswith('tours/'):
+            route = '/' + route_name[:-5]
+        else:
+            route = route_aliases.get(route_name)
+        if not route:
+            return match.group(0)
+        return f'{match.group("attribute")}={match.group("quote")}{route}{suffix}{match.group("quote")}'
+
+    rendered = local_route.sub(extensionless_route, page)
     if rendered != page:
-        APPROVED_HOME.write_text(rendered)
-    print('Preserved the approved index.html shell and rendered holiday discovery from the catalogue.')
+        APPROVED_HOME.write_text(rendered, encoding='utf-8')
+    print('Rendered the Desktop homepage design with catalogue-backed Cloud holiday discovery.')

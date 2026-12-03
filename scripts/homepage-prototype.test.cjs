@@ -2,74 +2,114 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const prototype=fs.readFileSync(path.join(__dirname,'../assets/bespoke/prototype.js'),'utf8');
 const styles=fs.readFileSync(path.join(__dirname,'../assets/bespoke/prototype.css'),'utf8');
+const discovery=fs.readFileSync(path.join(__dirname,'../assets/bespoke/holiday-discovery.js'),'utf8');
 const homepageRenderer=fs.readFileSync(path.join(__dirname,'render-homepage.py'),'utf8');
 const packages=JSON.parse(fs.readFileSync(path.join(__dirname,'../assets/packages.json'),'utf8'));
 const planner=fs.readFileSync(path.join(__dirname,'../plan-my-holiday.html'),'utf8');
-test('homepage starts with exact-day discovery backed by all 140 catalogue records', () => {
-  assert.equal(packages.length, 140);
-  const ids = [...html.matchAll(/<section[^>]* id="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(ids, ['home', 'holiday-search', 'worlds', 'holiday-calendar', 'scheduled-holidays', 'story', 'contact']);
-  assert.ok(html.indexOf('<footer') > html.indexOf('id="contact"'));
-  assert.deepEqual([...html.matchAll(/name="holiday-length" value="(\d+)"/g)].map(match => +match[1]), [5, 7, 10, 12]);
-  assert.match(html, /name="holiday-length" value="5"[^>]* checked/);
-  for (const duration of [5, 7, 10, 12]) {
-    const cards = [...html.match(new RegExp(`id="discovery-${duration}"[\\s\\S]*?(?=<div id="discovery-|<p class="discovery-links")`))[0]
-      .matchAll(/data-tour="([^"]+)" data-days="(\d+)"/g)];
-    const matches = days => duration === 12 ? days >= 12 : days === duration;
-    assert.equal(cards.length, Math.min(6, packages.filter(p => p.published !== false && matches(parseInt(p.duration))).length));
-    for (const [, id, displayedDays] of cards) {
-      const row = packages.find(p => p.id === id);
-      assert.ok(row && row.published !== false);
-      assert.equal(+displayedDays, parseInt(row.duration));
+
+test('Desktop homepage composition retains all catalogue-backed Cloud duration choices',()=>{
+  assert.equal(packages.length,140);
+  const ids=[...html.matchAll(/<section[^>]* id="([^"]+)"/g)].map(match=>match[1]);
+  const required=['home','styles','story','holiday-search','holiday-duration-discovery','worlds','trending-escapes','holiday-calendar','scheduled-holidays','concierge','contact'];
+  const positions=required.map(id=>ids.indexOf(id));
+  assert.ok(positions.every(index=>index>=0),`missing sections: ${required.filter((id,i)=>positions[i]<0).join(', ')}`);
+  assert.deepEqual(positions,[...positions].sort((a,b)=>a-b),'Desktop and Cloud sections should follow the planned reading order');
+  assert.ok(html.indexOf('<footer')>html.indexOf('id="contact"'));
+  assert.deepEqual([...html.matchAll(/name="holiday-length" value="(\d+)"/g)].map(match=>+match[1]),[5,7,10,12]);
+  assert.match(html,/name="holiday-length" value="5"[^>]* checked/);
+  for(const duration of [5,7,10,12]){
+    const match=html.match(new RegExp(`id="discovery-${duration}"[\\s\\S]*?(?=<div id="discovery-|<p class="discovery-links")`));
+    assert.ok(match,`missing ${duration}-day panel`);
+    const cards=[...match[0].matchAll(/data-tour="([^"]+)" data-days="(\d+)"/g)];
+    const matches=days=>duration===12?days>=12:days===duration;
+    assert.equal(cards.length,Math.min(6,packages.filter(p=>p.published!==false&&matches(parseInt(p.duration,10))).length));
+    for(const [,id,displayedDays] of cards){
+      const row=packages.find(p=>p.id===id);
+      assert.ok(row&&row.published!==false,`unknown or unpublished package ${id}`);
+      assert.equal(+displayedDays,parseInt(row.duration,10));
       assert.ok(matches(+displayedDays));
     }
   }
-  for (const item of ['Group Tours', 'About Us', 'Contact', 'Get a Quote']) {
-    assert.ok(html.includes(`>${item}</a>`), `primary navigation missing ${item}`);
+  const nav=html.match(/<nav\b[\s\S]*?<\/nav>/)?.[0]||'';
+  for(const item of ['Domestic','International','Group Tours','About Us','Contact','Get a Quote']) assert.ok(nav.includes(item),`navigation missing ${item}`);
+  const cataloguePage=fs.readFileSync(path.join(__dirname,'../packages.html'),'utf8');
+  for(const n of [6,8,9,11]) assert.ok(cataloguePage.includes(`<option value="${n}">${n} Days</option>`));
+});
+
+test('World, India and Groups editorial cards use existing routes and always render',()=>{
+  for(const name of ['The World by Modi','India by Modi','Groups by Modi']) assert.ok(html.includes(name),`missing category ${name}`);
+  assert.match(html,/href="\/international-holidays"[^>]*>[\s\S]*?The World by Modi/);
+  assert.match(html,/href="\/domestic-holidays"[^>]*>[\s\S]*?India by Modi/);
+  assert.match(html,/href="\/group-tours"[^>]*>[\s\S]*?Groups by Modi/);
+  assert.match(html,/Memorable journeys, better together/);
+  for(const audience of ['college','NGO','mandal','customised private group holidays']) assert.match(html,new RegExp(audience,'i'));
+  assert.match(html,/Explore Group Tours/);
+  assert.match(html,/Simsa Manali East Himachal Oct22 A7C 03328/);
+  assert.ok(fs.existsSync(path.join(__dirname,'../group-tours.html')));
+  assert.match(fs.readFileSync(path.join(__dirname,'../group-tours.html'),'utf8'),/rel="canonical"[^>]+\/group-tours/);
+});
+
+test('2027 calendar, cruise and group interest stay distinct from confirmed availability',()=>{
+  const calendar=html.split('id="holiday-calendar"')[1].split('</section>')[0];
+  const [initial,expanded]=calendar.split('<details');
+  assert.equal(initial.match(/<article/g).length,6);
+  assert.equal(expanded.match(/<article/g).length,9);
+  const dates=[...calendar.matchAll(/<time datetime="([^"]+)">([^,]+),/g)];
+  assert.equal(dates.length,14);
+  for(const [,date,weekday] of dates){
+    const actual=new Intl.DateTimeFormat('en',{weekday:'long',timeZone:'UTC'}).format(new Date(date));
+    assert.equal(actual,weekday);
   }
-  const cataloguePage = fs.readFileSync(path.join(__dirname, '../packages.html'), 'utf8');
-  for (const n of [6, 8, 9, 11]) assert.ok(cataloguePage.includes(`<option value="${n}">${n} Days</option>`));
+  assert.equal(calendar.match(/Holiday reference<\/a>/g).length,15);
+  assert.match(calendar,/Provisional · moon sighting/);
+  assert.match(calendar,/Indicative school break/);
+  assert.match(html,/Cordelia Cruises · Empress/);
+  assert.match(html,/11 June 2027/);
+  assert.match(html,/Upcoming Group Tours · Gathering Interest/);
+  assert.match(html,/expression of interest/);
+  assert.doesNotMatch(html,/Confirmed Departure/);
+  assert.ok(html.indexOf('Groups by Modi')<html.indexOf('id="scheduled-holidays"'),'Group Tours category must not depend on a scheduled departure');
 });
 
-test('the rendered holiday calendar has sourced dates and a bounded initial view', () => {
-  const calendar = html.split('id="holiday-calendar"')[1].split('</section>')[0];
-  const [initial, expanded] = calendar.split('<details');
-  assert.equal(initial.match(/<article/g).length, 6);
-  assert.equal(expanded.match(/<article/g).length, 9);
-  const dates = [...calendar.matchAll(/<time datetime="([^"]+)">([^,]+),/g)];
-  assert.equal(dates.length, 14);
-  for (const [, date, weekday] of dates) {
-    const actual = new Intl.DateTimeFormat('en', {weekday: 'long', timeZone: 'UTC'}).format(new Date(date));
-    assert.equal(actual, weekday);
-  }
-  assert.equal(calendar.match(/Holiday reference<\/a>/g).length, 15);
-  assert.match(calendar, /Provisional · moon sighting/);
-  assert.match(calendar, /Indicative school break/);
-  assert.match(html, /Upcoming Group Tours · Gathering Interest/);
-  assert.doesNotMatch(html, /Confirmed Departure/);
+test('catalogue build renders Cloud modules into the Desktop template and keeps extensionless links',()=>{
+  assert.match(homepageRenderer,/DESKTOP_TEMPLATE/);
+  for(const slot of ['duration','trending','calendar','scheduled','dialog']) assert.ok(homepageRenderer.includes(`cloud-discovery:${slot}`));
+  assert.match(homepageRenderer,/holiday-discovery\.css/);
+  const visibleText=html.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');
+  assert.match(visibleText,/The World, Exceptionally Yours\./);
+  assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-dark-background\.png/);
+  assert.match(html,/d3ecc59c78c187be\.webp/);
+  assert.match(styles,/\.two-gate\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
+  assert.match(html,/id="discovery-enquiry"/);
+  assert.match(html,/assets\/bespoke\/holiday-discovery\.js/);
+  assert.doesNotMatch(html,/href="(?:\.\/)?(?:index|about|domestic-holidays|international-holidays|group-tours|packages|plan-my-holiday|tours\/[^"?]+)\.html/);
 });
 
-test('catalogue build renders discovery while keeping the approved homepage shell', () => {
-  assert.match(homepageRenderer, /Preserved the approved index\.html shell/);
-  assert.doesNotMatch(homepageRenderer, /build-homepage-review\.cjs|homepage-prototype\.html/);
-  assert.doesNotMatch(html, /\.hero-image\{[^}]*transform:scale\(1\.01\)/);
-  assert.match(styles, /\.btn/);
+test('enquiry consent, contact validation, copy fallback and WhatsApp handoff preserve entered details',()=>{
+  assert.match(html,/id="consent"[^>]*required/);
+  assert.match(html,/id="email"/);assert.match(html,/id="mobile"/);
+  assert.match(html,/Send Enquiry via WhatsApp/);assert.match(html,/id="copy-enquiry"/);
+  for(const id of ['departure-city','budget','holiday-month','when','details']) assert.match(html,new RegExp(`id="${id}"`));
+  assert.match(html,/I agree to share these details with Modi Holidays in WhatsApp/);
+  assert.match(prototype,/Enter an email or mobile number/);
+  assert.match(prototype,/window\.location\.assign\(url\)/);
+  for(const field of ['Email:','Mobile:','Departure city:','Preferred travel month:','Dates:','Approximate budget per person:']) assert.ok(prototype.includes(field),`WhatsApp draft missing ${field}`);
+  assert.match(html,/wa\.me\/917666018401/);
+  assert.match(discovery,/917666018401/);
+  assert.match(planner,/id="whatsapp-consent"[^>]*required/);
+  assert.match(planner,/Send enquiry via WhatsApp/);
 });
 
-test('enquiry requires consent and a reply channel, then prepares WhatsApp and copy fallback',()=>{
- assert.match(html,/id="consent"[^>]*required/);assert.match(html,/id="email"/);assert.match(html,/id="mobile"/);
- assert.match(html,/Send Enquiry via WhatsApp/);assert.match(html,/id="copy-enquiry"/);assert.match(prototype,/Enter an email or mobile number/);
- assert.match(html,/I agree to share these details with Modi Holidays in WhatsApp/);
- for(const id of ['departure-city','budget'])assert.match(html,new RegExp(`id="${id}"`));
- assert.match(planner,/id="whatsapp-consent"[^>]*required/);assert.match(planner,/Send enquiry via WhatsApp/);
- assert.match(prototype,/window\.open\(url,'_blank'\)/);assert.match(prototype,/Open WhatsApp if it did not open/);
- assert.match(prototype,/Email: /);assert.match(prototype,/Mobile: /);assert.match(html,/wa\.me\/917666018401/);
-});
-test('approved logo variants, typography, colours and SEO tags remain present',()=>{
- assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-dark-background\.png/);assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-light-background\.png/);assert.match(html,/social-sharing-approved\.png/);assert.match(html,/floating-whatsapp[^]*?href="https:\/\/wa\.me\/917666018401"/);assert.match(html,/Cormorant\+Garamond/);assert.match(html,/Manrope/);
- for(const c of ['#55234B','#F39A24','#FFF8F0','#FFFFFF','#29232B','#6C5968'])assert.ok(html.toLowerCase().includes(c.toLowerCase()),`missing palette value ${c}`);
- assert.doesNotMatch(html,/name="robots" content="noindex/);assert.match(html,/rel="canonical"/);assert.match(html,/<meta name="description"/);
+test('approved Desktop logo, typography, palette and SEO metadata remain present',()=>{
+  assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-dark-background\.png/);
+  assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-light-background\.png/);
+  assert.match(html,/social-sharing-approved\.png/);
+  assert.match(html,/Cormorant\+Garamond/);assert.match(html,/Manrope/);
+  for(const color of ['#371722','#CBB18B','#F6F2EB','#FEFDF8','#252126','#756D6A']) assert.ok(html.toLowerCase().includes(color.toLowerCase()),`missing Desktop color ${color}`);
+  assert.doesNotMatch(html,/name="robots" content="noindex/);
+  assert.match(html,/rel="canonical"/);assert.match(html,/<meta name="description"/);
 });

@@ -187,8 +187,8 @@ test('published canonicals, internal links and structured URLs use Cloudflare ex
 test('client-generated tour navigation uses extensionless URLs', () => {
   const searchScript = read('assets/bespoke/prototype.js');
   const legacyRedirect = read('assets/package-redirect.js');
-  assert.match(searchScript, /itinerary\.href='\/tours\/'\+p\.slug/);
-  assert.doesNotMatch(searchScript, /itinerary\.href=[^;]*\.html/);
+  assert.match(searchScript, /(?:itinerary|link)\.href='\/tours\/'\+p\.slug/);
+  assert.doesNotMatch(searchScript, /(?:itinerary|link)\.href=[^;]*\.html/);
   assert.match(legacyRedirect, /location\.replace\('\/tours\/'\s*\+/);
   assert.doesNotMatch(legacyRedirect, /p\.slug\)\s*\+\s*['"]\.html/);
 });
