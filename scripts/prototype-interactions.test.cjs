@@ -97,8 +97,8 @@ test('Cloud duration selector switches catalogue-backed 5, 7, 10 and 12+ day pan
   const document={querySelectorAll(selector){return selector==='[name="holiday-length"]'?durations:[];},getElementById:id=>ids[id]||panels[id]||new Node(id)};
   vm.runInNewContext(discoverySource,{document,window:{MODI_HOLIDAYS_CONFIG:{}},location:{assign(){}},Option:function(label,value){this.label=label;this.value=value;}});
   assert.equal(panels['discovery-5'].hidden,false);assert.equal(panels['discovery-7'].hidden,true);
-  assert.match(status.textContent,/Showing 5 tours for 5 Days/);assert.equal(allTours.href,'/packages?days=5');
+  assert.match(status.textContent,/5 catalogue tours match 5 Days/);assert.equal(allTours.href,'/packages?days=5');
   durations[3].listeners.change();
   assert.equal(panels['discovery-12'].hidden,false);assert.equal(panels['discovery-5'].hidden,true);
-  assert.match(status.textContent,/Showing 6 tours for 12\+ Days/);assert.equal(allTours.href,'/packages?days=12%2B');
+  assert.match(status.textContent,/6 catalogue tours match 12\+ Days/);assert.equal(allTours.href,'/packages?days=12%2B');
 });

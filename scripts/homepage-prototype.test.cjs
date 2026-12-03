@@ -21,12 +21,24 @@ test('Desktop homepage composition retains all catalogue-backed Cloud duration c
   assert.ok(html.indexOf('<footer')>html.indexOf('id="contact"'));
   assert.deepEqual([...html.matchAll(/name="holiday-length" value="(\d+)"/g)].map(match=>+match[1]),[5,7,10,12]);
   assert.match(html,/name="holiday-length" value="5"[^>]* checked/);
+  const durationIds=[5,7,10,12];
   for(const duration of [5,7,10,12]){
-    const match=html.match(new RegExp(`id="discovery-${duration}"[\\s\\S]*?(?=<div id="discovery-|<p class="discovery-links")`));
-    assert.ok(match,`missing ${duration}-day panel`);
-    const cards=[...match[0].matchAll(/data-tour="([^"]+)" data-days="(\d+)"/g)];
+    const start=html.indexOf(`id="discovery-${duration}"`);
+    const nextStarts=durationIds.filter(value=>value!==duration).map(value=>html.indexOf(`id="discovery-${value}"`,start+1)).filter(index=>index>=0);
+    const linksStart=html.indexOf('<p class="discovery-links"',start);
+    const end=Math.min(...nextStarts,linksStart);
+    assert.ok(start>=0&&end>start,`missing ${duration}-day panel`);
+    const panel=html.slice(start,end);
+    const cards=[...panel.matchAll(/data-tour="([^"]+)" data-days="(\d+)"/g)];
     const matches=days=>duration===12?days>=12:days===duration;
     assert.equal(cards.length,Math.min(6,packages.filter(p=>p.published!==false&&matches(parseInt(p.duration,10))).length));
+    const firstGroup=panel.split('<details class="duration-more">')[0];
+    assert.ok(firstGroup.includes('duration-results'),`missing first-three group for ${duration} days`);
+    assert.equal((firstGroup.match(/data-tour=/g)||[]).length,Math.min(3,cards.length));
+    if(cards.length>3){
+      assert.match(panel,/class="duration-more"[^>]*><summary>View \d+ more matching tours?<\/summary>/);
+      assert.equal((panel.match(/class="duration-more"/g)||[]).length,1);
+    }else assert.doesNotMatch(panel,/class="duration-more"/);
     for(const [,id,displayedDays] of cards){
       const row=packages.find(p=>p.id===id);
       assert.ok(row&&row.published!==false,`unknown or unpublished package ${id}`);
@@ -56,8 +68,11 @@ test('World, India and Groups editorial cards use existing routes and always ren
 test('2027 calendar, cruise and group interest stay distinct from confirmed availability',()=>{
   const calendar=html.split('id="holiday-calendar"')[1].split('</section>')[0];
   const [initial,expanded]=calendar.split('<details');
-  assert.equal(initial.match(/<article/g).length,6);
-  assert.equal(expanded.match(/<article/g).length,9);
+  assert.equal(initial.match(/<article/g).length,3);
+  assert.equal(expanded.match(/<article/g).length,12);
+  assert.match(calendar,/<summary>View All 2027 Holidays<\/summary>/);
+  for(const holiday of ['Republic Day','Good Friday','Diwali']) assert.ok(initial.includes(`<h3>${holiday}</h3>`),`featured holiday missing: ${holiday}`);
+  assert.equal((calendar.match(/class="discovery-card"/g)||[]).length,15);
   const dates=[...calendar.matchAll(/<time datetime="([^"]+)">([^,]+),/g)];
   assert.equal(dates.length,14);
   for(const [,date,weekday] of dates){
@@ -67,12 +82,33 @@ test('2027 calendar, cruise and group interest stay distinct from confirmed avai
   assert.equal(calendar.match(/Holiday reference<\/a>/g).length,15);
   assert.match(calendar,/Provisional · moon sighting/);
   assert.match(calendar,/Indicative school break/);
+  const destinations=html.split('id="trending-escapes"')[1].split('</section>')[0];
+  const [shown,additional]=destinations.split('<details');
+  assert.equal((shown.match(/class="discovery-card"/g)||[]).length,3);
+  assert.equal((additional.match(/class="discovery-card"/g)||[]).length,3);
+  assert.match(destinations,/<summary>Explore More Destinations<\/summary>/);
+  const visibleHeading=destinations.match(/<h2[^>]*>(.*?)<\/h2>/s)?.[1]||'';
+  assert.doesNotMatch(visibleHeading,/trending|most popular|popular bookings/i);
   assert.match(html,/Cordelia Cruises · Empress/);
   assert.match(html,/11 June 2027/);
   assert.match(html,/Upcoming Group Tours · Gathering Interest/);
   assert.match(html,/expression of interest/);
   assert.doesNotMatch(html,/Confirmed Departure/);
   assert.ok(html.indexOf('Groups by Modi')<html.indexOf('id="scheduled-holidays"'),'Group Tours category must not depend on a scheduled departure');
+});
+
+test('redundant homepage package inspiration is removed while tour routes remain intact',()=>{
+  assert.doesNotMatch(html,/Find your kind of extraordinary/i);
+  for(const slug of ['kashmir-family-discovery-mh-001','royal-rajasthan-heritage-mh-004','bhutan-himalayan-discovery-mh-011']){
+    assert.ok(fs.existsSync(path.join(__dirname,`../tours/${slug}.html`)),`tour route was removed: ${slug}`);
+  }
+});
+
+test('narrow mobile hero and trust columns can shrink instead of causing page overflow',()=>{
+  assert.ok(styles.includes('.hero-content{width:calc(100% - 46px);min-width:0'));
+  assert.ok(styles.includes('.trust{grid-template-columns:repeat(2,minmax(0,1fr))'));
+  assert.ok(styles.includes('.trust>div{min-width:0'));
+  assert.ok(styles.includes('@media(max-width:350px){.hero h1{font-size:48px}}'));
 });
 
 test('catalogue build renders Cloud modules into the Desktop template and keeps extensionless links',()=>{

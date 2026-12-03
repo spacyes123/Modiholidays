@@ -29,4 +29,6 @@ WINDOWS = [
     ('Christmas', '2027-12-25', '2027-12-23', '2027-12-27', 'central', (70, 88, 107)),
     ('Christmas–New Year', '2027-12-25', '2027-12-25', '2028-01-02', 'central', (56, 9, 1)),
 ]
-FEATURED = ('Republic Day', 'Shivaji Jayanti', 'Good Friday', 'Summer school break', 'Diwali', 'Christmas–New Year')
+# Curated opening set: a nationally observed long weekend, Good Friday, and Diwali.
+# This is an editorial selection, not a popularity or booking claim.
+FEATURED = ('Republic Day', 'Good Friday', 'Diwali')

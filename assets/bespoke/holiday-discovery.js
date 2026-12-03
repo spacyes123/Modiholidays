@@ -12,7 +12,7 @@
     const panel = document.getElementById(selected.getAttribute('aria-controls'));
     const count = panel.querySelectorAll('[data-tour]').length;
     const label = selected.nextElementSibling.textContent;
-    durationStatus.textContent = count ? `Showing ${count} tours for ${label}.` : `Custom itineraries for ${label}.`;
+    durationStatus.textContent = count ? `${count} catalogue tours match ${label}.` : `Custom itineraries for ${label}.`;
     allTours.href = `/packages?days=${selected.value === '12' ? '12%2B' : selected.value}`;
   }
 

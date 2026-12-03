@@ -107,11 +107,21 @@ def duration_section():
         selected = duration == DURATIONS[0]
         tabs.append(f'<label><input type="radio" name="holiday-length" value="{duration}"'
                     f' aria-controls="discovery-{duration}"{" checked" if selected else ""}><span>{label}</span></label>')
-        cards = ''.join(package_card(k, p) for k, p in duration_matches(duration)[:6])
+        matches = duration_matches(duration)[:6]
+        cards = [package_card(k, p) for k, p in matches]
         if not cards:
-            cards = ('<p>We can plan a custom itinerary for this duration.</p>'
-                     + enquiry('Request a custom itinerary', f'Hello Modi Holidays, please help plan a {label} holiday.', kind='package'))
-        panels.append(f'<div id="discovery-{duration}" class="discovery-grid"{" hidden" if not selected else ""}>{cards}</div>')
+            cards = ['<p>We can plan a custom itinerary for this duration.</p>'
+                     + enquiry('Request a custom itinerary', f'Hello Modi Holidays, please help plan a {label} holiday.', kind='package')]
+        initial = ''.join(cards[:3])
+        more = cards[3:]
+        reveal = ''
+        if more:
+            count = len(more)
+            noun = 'tour' if count == 1 else 'tours'
+            reveal = (f'<details class="duration-more"><summary>View {count} more matching {noun}</summary>'
+                      f'<div class="discovery-grid">{"".join(more)}</div></details>')
+        panels.append(f'<div id="discovery-{duration}" class="duration-panel"{" hidden" if not selected else ""}>'
+                      f'<div class="discovery-grid duration-results">{initial}</div>{reveal}</div>')
     return f'''<section class="section discovery" id="holiday-duration-discovery" aria-labelledby="duration-heading">
     <h2 id="duration-heading">Your Next Holiday Starts Here</h2>
     <p class="sub">Choose how long you want to travel. We'll help you discover the perfect holiday.</p>
@@ -133,9 +143,13 @@ def trending_section():
                      f'<p>{escape(description)}</p><p class="discovery-meta">{", ".join(map(str, lengths))} days</p>'
                      f'<a class="btn btn-dark discovery-cta" href="{escape(link)}">Explore Holidays'
                      f'<span class="discovery-sr"> in {escape(name)}</span></a></div></article>')
+    first = ''.join(cards[:3])
+    more = ''.join(cards[3:])
+    additional = (f'<details class="discovery-more"><summary>Explore More Destinations</summary>'
+                  f'<div class="discovery-grid">{more}</div></details>') if more else ''
     return f'''<section class="section discovery" id="trending-escapes" aria-labelledby="trending-heading">
-    <h2 id="trending-heading">Trending Escapes for 2027</h2>
-    <div class="discovery-grid">{''.join(cards)}</div></section>'''
+    <h2 id="trending-heading">Destination Inspiration for 2027</h2>
+    <div class="discovery-grid">{first}</div>{additional}</section>'''
 
 
 def window_card(window):
@@ -175,7 +189,7 @@ def calendar_section():
     <h2>Turn Public Holidays Into Memorable Journeys</h2>
     <p class="sub">Suggested 2027 travel windows. Leave assumes Saturday and Sunday off and counts only the named holiday where it applies. Check your employer or school calendar. Ask us about itinerary availability for your dates.</p>
     <div class="discovery-grid">{featured}</div>
-    <details class="discovery-calendar"><summary>View Full 2027 Holiday Calendar</summary><div class="discovery-grid">{more}</div></details>
+    <details class="discovery-calendar"><summary>View All 2027 Holidays</summary><div class="discovery-grid">{more}</div></details>
     </div></section>'''
 
 
