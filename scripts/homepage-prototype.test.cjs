@@ -136,6 +136,17 @@ test('short desktop hero keeps its primary CTA in a compact readable layout',()=
   assert.match(styles,/@media\(max-width:700px\)\{\.footer-top\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
 
+test('homepage section spacing stays measured and the single group card has no empty grid columns',()=>{
+  assert.match(styles,/\.section:not\(\.discovery\)\{padding-block:clamp\(64px,5\.5vw,80px\)\}/);
+  assert.match(styles,/\.section:not\(\.discovery\) \.section-head\{margin-bottom:30px\}/);
+  assert.match(styles,/\.quote\{padding:clamp\(64px,5\.5vw,80px\) 24px\}/);
+  assert.match(styles,/#scheduled-holidays \.discovery-grid\{grid-template-columns:minmax\(0,1fr\);max-width:620px;margin-inline:auto\}/);
+  assert.match(styles,/#scheduled-holidays>h2\{text-align:center\}/);
+  assert.match(styles,/@media\(max-width:700px\)\{[\s\S]*?#scheduled-holidays>h2\{text-align:left\}/);
+  assert.match(styles,/@media\(max-width:700px\)\{[\s\S]*?\.section:not\(\.discovery\)\{padding:52px 20px\}[\s\S]*?\.quote\{padding:52px 20px\}/);
+  assert.match(html,/id="scheduled-holidays"[\s\S]*?class="discovery-grid\b/);
+});
+
 test('catalogue build renders Cloud modules into the Desktop template and keeps extensionless links',()=>{
   assert.match(homepageRenderer,/DESKTOP_TEMPLATE/);
   for(const slot of ['duration','trending','calendar','scheduled','dialog']) assert.ok(homepageRenderer.includes(`cloud-discovery:${slot}`));

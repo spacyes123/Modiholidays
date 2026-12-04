@@ -37,3 +37,17 @@ body{font-family:Manrope,Arial,sans-serif}.serif,h1,h2,h3,.proof strong,.dialog 
 @media(max-width:700px){.footer-top{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px}.footer-brand{grid-column:1/-1;grid-row:auto}.footer .approved-logo{width:min(280px,100%)}.footer-brand h2{font-size:40px}.footer-group{padding-top:4px;gap:9px}.footer-group a{font-size:12px}.footer .footnote{margin-top:28px}.hero-actions .btn{max-width:100%;white-space:normal;text-align:left}}
 @media(min-width:701px) and (max-height:820px){.hero{height:100svh;min-height:680px;max-height:none;align-items:center}.hero-content{width:min(660px,68vw);padding-top:38px}.hero h1{font-size:clamp(58px,7vw,100px);line-height:.9;margin:17px 0 15px}.hero-content>p{font-size:15px;line-height:1.55;margin:10px 0}.hero-actions{gap:22px;margin-top:20px}.hero-bottom{bottom:18px}}
 @media(max-width:380px){.footer-top{gap:20px 12px}.footer-group a{font-size:11px}}
+
+/* Spacing audit: reduce excess section padding and give the single proposed
+   group-departure card a balanced measure instead of an empty three-column row. */
+.section:not(.discovery){padding-block:clamp(64px,5.5vw,80px)}
+.section:not(.discovery) .section-head{margin-bottom:30px}
+.quote{padding:clamp(64px,5.5vw,80px) 24px}
+#scheduled-holidays .discovery-grid{grid-template-columns:minmax(0,1fr);max-width:620px;margin-inline:auto}
+#scheduled-holidays>h2{text-align:center}
+@media(max-width:700px){
+  .section:not(.discovery){padding:52px 20px}
+  .section:not(.discovery) .section-head{margin-bottom:24px}
+  .quote{padding:52px 20px}
+  #scheduled-holidays>h2{text-align:left}
+}
