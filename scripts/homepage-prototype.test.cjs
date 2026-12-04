@@ -65,7 +65,7 @@ test('World, India and Groups editorial cards use existing routes and always ren
   assert.match(fs.readFileSync(path.join(__dirname,'../group-tours.html'),'utf8'),/rel="canonical"[^>]+\/group-tours/);
 });
 
-test('2027 calendar, cruise and group interest stay distinct from confirmed availability',()=>{
+test('2027 calendar and proposed group interest stay distinct from confirmed departures',()=>{
   const calendar=html.split('id="holiday-calendar"')[1].split('</section>')[0];
   const [initial,expanded]=calendar.split('<details');
   assert.equal(initial.match(/<article/g).length,3);
@@ -89,12 +89,30 @@ test('2027 calendar, cruise and group interest stay distinct from confirmed avai
   assert.match(destinations,/<summary>Explore More Destinations<\/summary>/);
   const visibleHeading=destinations.match(/<h2[^>]*>(.*?)<\/h2>/s)?.[1]||'';
   assert.doesNotMatch(visibleHeading,/trending|most popular|popular bookings/i);
-  assert.match(html,/Cordelia Cruises · Empress/);
-  assert.match(html,/11 June 2027/);
-  assert.match(html,/Upcoming Group Tours · Gathering Interest/);
+  const departures=html.split('id="scheduled-holidays"')[1].split('</section>')[0];
+  assert.match(departures,/<h2>Upcoming Group Departures<\/h2>/);
+  assert.doesNotMatch(departures,/cruise|cordelia/i);
+  assert.equal((departures.match(/class="discovery-card"/g)||[]).length,1);
+  assert.match(departures,/Proposed Group Tour · Gathering Interest/);
+  assert.match(departures,/Upcoming Group Departures/);
+  assert.match(departures,/8–14 May 2027/);
   assert.match(html,/expression of interest/);
   assert.doesNotMatch(html,/Confirmed Departure/);
+  assert.doesNotMatch(html,/cruise|cordelia/i);
   assert.ok(html.indexOf('Groups by Modi')<html.indexOf('id="scheduled-holidays"'),'Group Tours category must not depend on a scheduled departure');
+});
+
+test('premium footer provides the four approved navigation groups and verified contact links',()=>{
+  const footer=html.slice(html.indexOf('<footer'),html.indexOf('</footer>'));
+  for(const group of ['Explore','Company','Contact','Legal']) assert.match(footer,new RegExp(`aria-label="${group}"`),`missing ${group} group`);
+  for(const [label,href] of [
+    ['Domestic Tours','/domestic-holidays'],['International Tours','/international-holidays'],['Group Tours','/group-tours'],
+    ['About Us','/about'],['Contact Us','/contact'],['Privacy Policy','/privacy'],['Terms &amp; Conditions','/terms'],
+    ['Cancellation Policy','/cancellation'],['+91 76660 18401','tel:+917666018401'],['WhatsApp','https://wa.me/917666018401'],
+    ['modiholidays15@gmail.com','mailto:modiholidays15@gmail.com']
+  ]) assert.ok(footer.includes(`href="${href}"`)&&footer.includes(label),`footer link missing ${label} → ${href}`);
+  assert.match(footer,/approved\/modi-holidays-logo-dark-background\.png/);
+  assert.match(footer,/Curated journeys since 2009/);
 });
 
 test('redundant homepage package inspiration is removed while tour routes remain intact',()=>{
@@ -109,6 +127,13 @@ test('narrow mobile hero and trust columns can shrink instead of causing page ov
   assert.ok(styles.includes('.trust{grid-template-columns:repeat(2,minmax(0,1fr))'));
   assert.ok(styles.includes('.trust>div{min-width:0'));
   assert.ok(styles.includes('@media(max-width:350px){.hero h1{font-size:48px}}'));
+});
+
+test('short desktop hero keeps its primary CTA in a compact readable layout',()=>{
+  assert.match(styles,/@media\(min-width:701px\) and \(max-height:820px\)/);
+  assert.match(styles,/\.hero-actions \.btn\{white-space:nowrap;line-height:1\.25;flex:0 0 auto\}/);
+  assert.match(styles,/\.footer-top\{display:grid;grid-template-columns:minmax\(220px,1\.45fr\) repeat\(4,minmax\(112px,1fr\)\)/);
+  assert.match(styles,/@media\(max-width:700px\)\{\.footer-top\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
 
 test('catalogue build renders Cloud modules into the Desktop template and keeps extensionless links',()=>{

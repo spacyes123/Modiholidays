@@ -53,7 +53,6 @@ TRENDING = (
     ('Bali', 111, 'Ubud, volcanic viewpoints and Seminyak sunsets.'),
     ('Dubai', 104, 'City sightseeing and family escapes in the Emirates.'),
 )
-CRUISE_SOURCE = 'https://www.cordeliacruises.com/upcoming-cruises/itinerary?id=a9c85aab-c10e-48a2-a822-4365b0c51442'
 
 
 def days(package):
@@ -194,22 +193,12 @@ def calendar_section():
 
 
 def scheduled_section():
-    cruise_message = ('Hello Modi Holidays, I am interested in the Cordelia Cruises Empress sailing from Mumbai '
-                      'on 11 June 2027, 4 days / 3 nights, visiting Goa and returning to Mumbai on 14 June. '
-                      'Please share itinerary details and cabin options.')
     group_message = ('Hello Modi Holidays, I would like to register interest in a proposed 7-day Kashmir Family Discovery '
                      'group trip during 8–14 May 2027. I understand this is an expression of interest.')
-    return f'''<section class="section discovery" id="scheduled-holidays"><h2>Explore Scheduled Holidays &amp; Cruises</h2>
+    return f'''<section class="section discovery" id="scheduled-holidays"><h2>Upcoming Group Departures</h2>
     <div class="discovery-grid discovery-pair">
       <article class="discovery-card"><div class="discovery-body">
-        <p class="discovery-meta">Scheduled Cruises</p><h3>Cordelia Cruises · Empress</h3>
-        <p>Mumbai, Goa and a day at sea</p>
-        <p><strong>Departs Mumbai</strong> · <time datetime="2027-06-11">11 June 2027</time><br>Returns 14 June · 4 Days / 3 Nights</p>
-        {enquiry('Enquire About This Cruise', cruise_message, kind='cruise')}
-        <small><a href="{CRUISE_SOURCE}">Supplier itinerary</a> · Checked 1 Dec 2026</small>
-      </div></article>
-      <article class="discovery-card"><div class="discovery-body">
-        <p class="discovery-meta">Upcoming Group Tours · Gathering Interest</p><h3>Kashmir Family Discovery</h3>
+        <p class="discovery-meta">Proposed Group Tour · Gathering Interest</p><h3>Kashmir Family Discovery</h3>
         <p><strong>Proposed window</strong> · 8–14 May 2027<br>7 Days / 6 Nights</p>
         <p>Share your preferred dates and traveller count. This is an expression of interest. A booking requires written confirmation.</p>
         {enquiry('Register My Interest', group_message, kind='group', destination='Kashmir', package='MH-001', window='8–14 May 2027', duration='7 Days / 6 Nights', source='homepage', departure_status='gathering_interest')}
