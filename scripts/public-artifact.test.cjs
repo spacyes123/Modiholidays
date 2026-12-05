@@ -105,8 +105,8 @@ test('artifact excludes admin/private material and gates all three policies on e
   assert.ok(files.includes('assets/bespoke/d3ecc59c78c187be.webp'), 'approved hero must remain');
   const searchScript = fs.readFileSync(path.join(dist, 'assets/bespoke/prototype.js'), 'utf8');
   const packageRedirect = fs.readFileSync(path.join(dist, 'assets/package-redirect.js'), 'utf8');
-  assert.match(searchScript, /itinerary\.href='\/tours\/'\+p\.slug/);
-  assert.doesNotMatch(searchScript, /itinerary\.href=[^;]*\.html/);
+  assert.match(searchScript, /(?:itinerary|link)\.href='\/tours\/'\+p\.slug/);
+  assert.doesNotMatch(searchScript, /(?:itinerary|link)\.href=[^;]*\.html/);
   assert.match(packageRedirect, /location\.replace\('\/tours\/'\s*\+/);
   for (const html of files.filter(name => name.endsWith('.html'))) {
     assert.doesNotMatch(fs.readFileSync(path.join(dist, html), 'utf8'), /(?:src|href)=["'][^"']*assets\/editor\.js/i, `${html} must not request the private editor`);

@@ -2,87 +2,187 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const prototype=fs.readFileSync(path.join(__dirname,'../assets/bespoke/prototype.js'),'utf8');
 const styles=fs.readFileSync(path.join(__dirname,'../assets/bespoke/prototype.css'),'utf8');
+const discovery=fs.readFileSync(path.join(__dirname,'../assets/bespoke/holiday-discovery.js'),'utf8');
 const homepageRenderer=fs.readFileSync(path.join(__dirname,'render-homepage.py'),'utf8');
 const packages=JSON.parse(fs.readFileSync(path.join(__dirname,'../assets/packages.json'),'utf8'));
-const embeddedCatalogue=JSON.parse(html.match(/<script id="catalogue-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 const planner=fs.readFileSync(path.join(__dirname,'../plan-my-holiday.html'),'utf8');
-const escape=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-test('homepage keeps all 140 tours and catalogue-backed destination, type and duration controls',()=>{
- assert.equal(packages.length,140);
- assert.equal(new Set(packages.map(p=>p.id)).size,140);assert.equal(new Set(packages.map(p=>p.slug)).size,140);
- for(const id of ['holiday-destination','holiday-category','holiday-duration','holiday-month','holiday-reset'])assert.ok(html.includes(`id="${id}"`));
- const options=[...html.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(x=>x[1]);
- for(const p of packages)assert.ok(options.includes(escape(p.destination)),`destination option missing: ${p.destination}`);
- const heroStart=html.indexOf('<section class="hero"');
- const heroEnd=html.indexOf('</section>',heroStart);
- const searchStart=html.indexOf('<section class="holiday-search"');
- const searchEnd=html.indexOf('</section>',searchStart);
- const resultRegion=html.indexOf('id="search-results-region"');
- assert.ok(searchStart>heroEnd,'search panel must follow the hero without covering it');
- assert.ok(resultRegion>searchEnd,'dynamic search results must sit outside the controls panel');
- assert.match(html,/id="search-results-region"[^>]*hidden/);
- assert.match(styles,/\.holiday-search\{position:relative;z-index:35;max-width:1200px;margin:28px auto 0/);
- assert.match(styles,/\.holiday-search\{margin:22px 14px 0/);
- assert.doesNotMatch(styles,/margin:-(?:72px|54px)/,'search panel must not use negative-margin hero overlap');
- assert.match(styles,/\.holiday-search button\[type=submit\]\{grid-column:1\/3;grid-row:4/);
- assert.match(styles,/\.holiday-search #holiday-reset\{grid-column:3\/5;grid-row:4/);
- assert.match(styles,/grid-template-areas:"destination-label type-label" "destination type" "month-label duration-label" "month duration" "note note" "button button" "reset reset"/);
- assert.match(styles,/\.holiday-search button\[type=submit\]\{grid-area:button/);
- assert.match(styles,/\.holiday-search #holiday-reset\{grid-area:reset/);
- assert.match(html,/id="holiday-destination"><option value="">All destinations/);assert.match(html,/id="holiday-category"><option value="">All holidays/);
- assert.match(html,/<summary>Domestic<\/summary>/);assert.match(html,/<summary>International<\/summary>/);
- for(const item of ['Group Tours','About Us','Contact','Get a Quote'])assert.ok(html.includes(`>${item}</a>`),`primary navigation missing ${item}`);
- const nights=[...new Set(packages.map(p=>Number(p.duration.match(/\/\s*(\d+)\s*Nights?/i)?.[1])).filter(Number.isFinite))].sort((a,b)=>a-b);
- for(const n of nights)assert.match(html,new RegExp(`<option value="${n}">${n} nights<\\/option>`),`duration filter misses ${n} catalogue nights`);
+
+test('Desktop homepage composition retains all catalogue-backed Cloud duration choices',()=>{
+  assert.equal(packages.length,140);
+  const ids=[...html.matchAll(/<section[^>]* id="([^"]+)"/g)].map(match=>match[1]);
+  const required=['home','styles','story','holiday-search','holiday-duration-discovery','worlds','trending-escapes','holiday-calendar','scheduled-holidays','concierge','contact'];
+  const positions=required.map(id=>ids.indexOf(id));
+  assert.ok(positions.every(index=>index>=0),`missing sections: ${required.filter((id,i)=>positions[i]<0).join(', ')}`);
+  assert.deepEqual(positions,[...positions].sort((a,b)=>a-b),'Desktop and Cloud sections should follow the planned reading order');
+  assert.ok(html.indexOf('<footer')>html.indexOf('id="contact"'));
+  assert.deepEqual([...html.matchAll(/name="holiday-length" value="(\d+)"/g)].map(match=>+match[1]),[5,7,10,12]);
+  assert.match(html,/name="holiday-length" value="5"[^>]* checked/);
+  const durationIds=[5,7,10,12];
+  for(const duration of [5,7,10,12]){
+    const start=html.indexOf(`id="discovery-${duration}"`);
+    const nextStarts=durationIds.filter(value=>value!==duration).map(value=>html.indexOf(`id="discovery-${value}"`,start+1)).filter(index=>index>=0);
+    const linksStart=html.indexOf('<p class="discovery-links"',start);
+    const end=Math.min(...nextStarts,linksStart);
+    assert.ok(start>=0&&end>start,`missing ${duration}-day panel`);
+    const panel=html.slice(start,end);
+    const cards=[...panel.matchAll(/data-tour="([^"]+)" data-days="(\d+)"/g)];
+    const matches=days=>duration===12?days>=12:days===duration;
+    assert.equal(cards.length,Math.min(6,packages.filter(p=>p.published!==false&&matches(parseInt(p.duration,10))).length));
+    const firstGroup=panel.split('<details class="duration-more">')[0];
+    assert.ok(firstGroup.includes('duration-results'),`missing first-three group for ${duration} days`);
+    assert.equal((firstGroup.match(/data-tour=/g)||[]).length,Math.min(3,cards.length));
+    if(cards.length>3){
+      assert.match(panel,/class="duration-more"[^>]*><summary>View \d+ more matching tours?<\/summary>/);
+      assert.equal((panel.match(/class="duration-more"/g)||[]).length,1);
+    }else assert.doesNotMatch(panel,/class="duration-more"/);
+    for(const [,id,displayedDays] of cards){
+      const row=packages.find(p=>p.id===id);
+      assert.ok(row&&row.published!==false,`unknown or unpublished package ${id}`);
+      assert.equal(+displayedDays,parseInt(row.duration,10));
+      assert.ok(matches(+displayedDays));
+    }
+  }
+  const nav=html.match(/<nav\b[\s\S]*?<\/nav>/)?.[0]||'';
+  for(const item of ['Domestic','International','Group Tours','About Us','Contact','Get a Quote']) assert.ok(nav.includes(item),`navigation missing ${item}`);
+  const cataloguePage=fs.readFileSync(path.join(__dirname,'../packages.html'),'utf8');
+  for(const n of [6,8,9,11]) assert.ok(cataloguePage.includes(`<option value="${n}">${n} Days</option>`));
 });
-test('tablet category cards shrink to their grid columns without document overflow',()=>{
- assert.match(styles,/@media\s*\(max-width:\s*1100px\)\s*and\s*\(min-width:\s*701px\)\s*\{[^}]*\.travel-card\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0/);
- assert.match(styles,/@media\s*\(max-width:\s*1100px\)\s*and\s*\(min-width:\s*701px\)\s*\{\s*\.travel-card\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0\s*\}\s*\.travel-card\s+\.inner\s*\{[^}]*align-items:\s*stretch/);
+
+test('World, India and Groups editorial cards use existing routes and always render',()=>{
+  for(const name of ['The World by Modi','India by Modi','Groups by Modi']) assert.ok(html.includes(name),`missing category ${name}`);
+  assert.match(html,/href="\/international-holidays"[^>]*>[\s\S]*?The World by Modi/);
+  assert.match(html,/href="\/domestic-holidays"[^>]*>[\s\S]*?India by Modi/);
+  assert.match(html,/href="\/group-tours"[^>]*>[\s\S]*?Groups by Modi/);
+  assert.match(html,/Memorable journeys, better together/);
+  for(const audience of ['college','NGO','mandal','customised private group holidays']) assert.match(html,new RegExp(audience,'i'));
+  assert.match(html,/Explore Group Tours/);
+  assert.match(html,/Simsa Manali East Himachal Oct22 A7C 03328/);
+  assert.ok(fs.existsSync(path.join(__dirname,'../group-tours.html')));
+  assert.match(fs.readFileSync(path.join(__dirname,'../group-tours.html'),'utf8'),/rel="canonical"[^>]+\/group-tours/);
 });
-test('travel month is a planning preference without invented departure availability',()=>{
- assert.match(html,/id="holiday-month"/);assert.match(html,/departure availability is not published/);
- assert.match(html,/Trip duration \(nights\)/);assert.match(html,/value="4">4 nights/);
- assert.match(prototype,/const month=document\.getElementById\('holiday-month'\)\.value/);
- assert.match(prototype,/function durationNights/);assert.match(prototype,/preferred duration: /i);
- assert.doesNotMatch(prototype,/p\.month\s*===|p\.departureMonth/);
+
+test('2027 calendar and proposed group interest stay distinct from confirmed departures',()=>{
+  const calendar=html.split('id="holiday-calendar"')[1].split('</section>')[0];
+  const [initial,expanded]=calendar.split('<details');
+  assert.equal(initial.match(/<article/g).length,3);
+  assert.equal(expanded.match(/<article/g).length,12);
+  assert.match(calendar,/<summary>View All 2027 Holidays<\/summary>/);
+  for(const holiday of ['Republic Day','Good Friday','Diwali']) assert.ok(initial.includes(`<h3>${holiday}</h3>`),`featured holiday missing: ${holiday}`);
+  assert.equal((calendar.match(/class="discovery-card"/g)||[]).length,15);
+  const dates=[...calendar.matchAll(/<time datetime="([^"]+)">([^,]+),/g)];
+  assert.equal(dates.length,14);
+  for(const [,date,weekday] of dates){
+    const actual=new Intl.DateTimeFormat('en',{weekday:'long',timeZone:'UTC'}).format(new Date(date));
+    assert.equal(actual,weekday);
+  }
+  assert.equal(calendar.match(/Holiday reference<\/a>/g).length,15);
+  assert.match(calendar,/Provisional · moon sighting/);
+  assert.match(calendar,/Indicative school break/);
+  const destinations=html.split('id="trending-escapes"')[1].split('</section>')[0];
+  const [shown,additional]=destinations.split('<details');
+  assert.equal((shown.match(/class="discovery-card"/g)||[]).length,3);
+  assert.equal((additional.match(/class="discovery-card"/g)||[]).length,3);
+  assert.match(destinations,/<summary>Explore More Destinations<\/summary>/);
+  const visibleHeading=destinations.match(/<h2[^>]*>(.*?)<\/h2>/s)?.[1]||'';
+  assert.doesNotMatch(visibleHeading,/trending|most popular|popular bookings/i);
+  const departures=html.split('id="scheduled-holidays"')[1].split('</section>')[0];
+  assert.match(departures,/<h2>Upcoming Group Departures<\/h2>/);
+  assert.doesNotMatch(departures,/cruise|cordelia/i);
+  assert.equal((departures.match(/class="discovery-card"/g)||[]).length,1);
+  assert.match(departures,/Proposed Group Tour · Gathering Interest/);
+  assert.match(departures,/Upcoming Group Departures/);
+  assert.match(departures,/8–14 May 2027/);
+  assert.match(html,/expression of interest/);
+  assert.doesNotMatch(html,/Confirmed Departure/);
+  assert.doesNotMatch(html,/cruise|cordelia/i);
+  assert.ok(html.indexOf('Groups by Modi')<html.indexOf('id="scheduled-holidays"'),'Group Tours category must not depend on a scheduled departure');
 });
-test('search results use catalogue photographs and details in a responsive premium card grid',()=>{
- assert.match(html,/id="search-custom-enquiry"[^>]*aria-live="polite"[^>]*hidden><\/div><h3 id="search-alternatives-heading"[^>]*hidden>You may also like<\/h3><div id="search-results"/);
- assert.equal(embeddedCatalogue.length,140);
- for(const p of packages){const embedded=embeddedCatalogue.find(row=>row.id===p.id);assert.ok(embedded,`homepage search data missing ${p.id}`);assert.equal(embedded.image,p.image,`homepage search data has the wrong image for ${p.id}`);}
- assert.match(prototype,/image\.src=p\.image/);assert.match(prototype,/image\.alt=p\.destination/);
- assert.match(prototype,/p\.name/);assert.match(prototype,/p\.duration/);assert.match(prototype,/p\.slug/);
- assert.match(prototype,/Enquire on WhatsApp/);assert.match(prototype,/wa\.me\/917666018401/);
- assert.match(styles,/\.search-results-region\{max-width:1250px;margin:28px auto 0;padding:0 clamp\(18px,3vw,40px\)\}/);
- assert.match(styles,/#search-results\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
- assert.match(styles,/#search-results\.has-single-result\{grid-template-columns:minmax\(0,520px\);justify-content:center\}/);
- assert.match(styles,/#search-results\.has-two-results\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(styles,/@media\(max-width:1100px\) and \(min-width:701px\).*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(styles,/@media\(max-width:700px\).*#search-results\{grid-template-columns:minmax\(0,1fr\)/);
- assert.match(styles,/\.search-custom-enquiry:not\(\[hidden\]\).*flex-direction:column/);
- assert.match(styles,/\.search-custom-enquiry-content h3/);assert.match(styles,/background:#55234B;color:#fff;border:1px solid #55234B/);assert.match(styles,/\.custom-itinerary-link svg/);
- assert.match(styles,/\.search-custom-enquiry:not\(\[hidden\]\)\{[^}]*margin:16px 0 10px/);assert.match(styles,/\.search-alternatives-heading\{margin:0 0 10px/);
- assert.match(prototype,/else status\.textContent='';/);assert.doesNotMatch(prototype,/No exact '\+nights\+'-night match|No catalogue match for these preferences/);
- assert.doesNotMatch(html,/\.hero-image\{[^}]*transform:scale\(1\.01\)/,'hero background must not create a horizontal scroll overflow');
+
+test('premium footer provides the four approved navigation groups and verified contact links',()=>{
+  const footer=html.slice(html.indexOf('<footer'),html.indexOf('</footer>'));
+  for(const group of ['Explore','Company','Contact','Legal']) assert.match(footer,new RegExp(`aria-label="${group}"`),`missing ${group} group`);
+  for(const [label,href] of [
+    ['Domestic Tours','/domestic-holidays'],['International Tours','/international-holidays'],['Group Tours','/group-tours'],
+    ['About Us','/about'],['Contact Us','/contact'],['Privacy Policy','/privacy'],['Terms &amp; Conditions','/terms'],
+    ['Cancellation Policy','/cancellation'],['+91 76660 18401','tel:+917666018401'],['WhatsApp','https://wa.me/917666018401'],
+    ['modiholidays15@gmail.com','mailto:modiholidays15@gmail.com']
+  ]) assert.ok(footer.includes(`href="${href}"`)&&footer.includes(label),`footer link missing ${label} → ${href}`);
+  assert.match(footer,/approved\/modi-holidays-logo-dark-background\.png/);
+  assert.match(footer,/Curated journeys since 2009/);
 });
-test('catalogue build cannot replace the approved homepage with the review prototype',()=>{
- assert.match(homepageRenderer,/Preserved the approved index\.html/);
- assert.doesNotMatch(homepageRenderer,/build-homepage-review\.cjs|write_text\s*\(|open\s*\(/);
+
+test('redundant homepage package inspiration is removed while tour routes remain intact',()=>{
+  assert.doesNotMatch(html,/Find your kind of extraordinary/i);
+  for(const slug of ['kashmir-family-discovery-mh-001','royal-rajasthan-heritage-mh-004','bhutan-himalayan-discovery-mh-011']){
+    assert.ok(fs.existsSync(path.join(__dirname,`../tours/${slug}.html`)),`tour route was removed: ${slug}`);
+  }
 });
-test('enquiry requires consent and a reply channel, then prepares WhatsApp and copy fallback',()=>{
- assert.match(html,/id="consent"[^>]*required/);assert.match(html,/id="email"/);assert.match(html,/id="mobile"/);
- assert.match(html,/Send Enquiry via WhatsApp/);assert.match(html,/id="copy-enquiry"/);assert.match(prototype,/Enter an email or mobile number/);
- assert.match(html,/I agree to share these details with Modi Holidays in WhatsApp/);
- for(const id of ['departure-city','budget'])assert.match(html,new RegExp(`id="${id}"`));
- assert.match(planner,/id="whatsapp-consent"[^>]*required/);assert.match(planner,/Send enquiry via WhatsApp/);
- assert.match(prototype,/window\.open\(url,'_blank'\)/);assert.match(prototype,/Open WhatsApp if it did not open/);
- assert.match(prototype,/Email: /);assert.match(prototype,/Mobile: /);assert.match(html,/wa\.me\/917666018401/);
+
+test('narrow mobile hero and trust columns can shrink instead of causing page overflow',()=>{
+  assert.ok(styles.includes('.hero-content{width:calc(100% - 46px);min-width:0'));
+  assert.ok(styles.includes('.trust{grid-template-columns:repeat(2,minmax(0,1fr))'));
+  assert.ok(styles.includes('.trust>div{min-width:0'));
+  assert.ok(styles.includes('@media(max-width:350px){.hero h1{font-size:48px}}'));
 });
-test('approved logo variants, typography, colours and SEO tags remain present',()=>{
- assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-dark-background\.png/);assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-light-background\.png/);assert.match(html,/social-sharing-approved\.png/);assert.match(html,/floating-whatsapp[^]*?href="https:\/\/wa\.me\/917666018401"/);assert.match(html,/Cormorant\+Garamond/);assert.match(html,/Manrope/);
- for(const c of ['#55234B','#F39A24','#FFF8F0','#FFFFFF','#29232B','#6C5968'])assert.ok(html.toLowerCase().includes(c.toLowerCase()),`missing palette value ${c}`);
- assert.doesNotMatch(html,/name="robots" content="noindex/);assert.match(html,/rel="canonical"/);assert.match(html,/<meta name="description"/);
+
+test('short desktop hero keeps its primary CTA in a compact readable layout',()=>{
+  assert.match(styles,/@media\(min-width:701px\) and \(max-height:820px\)/);
+  assert.match(styles,/\.hero-actions \.btn\{white-space:nowrap;line-height:1\.25;flex:0 0 auto\}/);
+  assert.match(styles,/\.footer-top\{display:grid;grid-template-columns:minmax\(220px,1\.45fr\) repeat\(4,minmax\(112px,1fr\)\)/);
+  assert.match(styles,/@media\(max-width:700px\)\{\.footer-top\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});
+
+test('homepage section spacing stays measured and the single group card has no empty grid columns',()=>{
+  assert.match(styles,/\.section:not\(\.discovery\)\{padding-block:clamp\(64px,5\.5vw,80px\)\}/);
+  assert.match(styles,/\.section:not\(\.discovery\) \.section-head\{margin-bottom:30px\}/);
+  assert.match(styles,/\.quote\{padding:clamp\(64px,5\.5vw,80px\) 24px\}/);
+  assert.match(styles,/#scheduled-holidays \.discovery-grid\{grid-template-columns:minmax\(0,1fr\);max-width:620px;margin-inline:auto\}/);
+  assert.match(styles,/#scheduled-holidays>h2\{text-align:center\}/);
+  assert.match(styles,/#worlds,#scheduled-holidays\{padding-bottom:0\}/);
+  assert.match(styles,/@media\(max-width:700px\)\{[\s\S]*?#scheduled-holidays>h2\{text-align:left\}/);
+  assert.match(styles,/@media\(max-width:700px\)\{[\s\S]*?\.section:not\(\.discovery\)\{padding:52px 20px\}[\s\S]*?\.quote\{padding:52px 20px\}/);
+  assert.match(html,/id="scheduled-holidays"[\s\S]*?class="discovery-grid\b/);
+});
+
+test('catalogue build renders Cloud modules into the Desktop template and keeps extensionless links',()=>{
+  assert.match(homepageRenderer,/DESKTOP_TEMPLATE/);
+  for(const slot of ['duration','trending','calendar','scheduled','dialog']) assert.ok(homepageRenderer.includes(`cloud-discovery:${slot}`));
+  assert.match(homepageRenderer,/holiday-discovery\.css/);
+  const visibleText=html.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');
+  assert.match(visibleText,/The World, Exceptionally Yours\./);
+  assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-dark-background\.png/);
+  assert.match(html,/d3ecc59c78c187be\.webp/);
+  assert.match(styles,/\.two-gate\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
+  assert.match(html,/id="discovery-enquiry"/);
+  assert.match(html,/assets\/bespoke\/holiday-discovery\.js/);
+  assert.doesNotMatch(html,/href="(?:\.\/)?(?:index|about|domestic-holidays|international-holidays|group-tours|packages|plan-my-holiday|tours\/[^"?]+)\.html/);
+});
+
+test('enquiry consent, contact validation, copy fallback and WhatsApp handoff preserve entered details',()=>{
+  assert.match(html,/id="consent"[^>]*required/);
+  assert.match(html,/id="email"/);assert.match(html,/id="mobile"/);
+  assert.match(html,/Send Enquiry via WhatsApp/);assert.match(html,/id="copy-enquiry"/);
+  for(const id of ['departure-city','budget','holiday-month','when','details']) assert.match(html,new RegExp(`id="${id}"`));
+  assert.match(html,/I agree to share these details with Modi Holidays in WhatsApp/);
+  assert.match(prototype,/Enter an email or mobile number/);
+  assert.match(prototype,/window\.location\.assign\(url\)/);
+  for(const field of ['Email:','Mobile:','Departure city:','Preferred travel month:','Dates:','Approximate budget per person:']) assert.ok(prototype.includes(field),`WhatsApp draft missing ${field}`);
+  assert.match(html,/wa\.me\/917666018401/);
+  assert.match(discovery,/917666018401/);
+  assert.match(planner,/id="whatsapp-consent"[^>]*required/);
+  assert.match(planner,/Send enquiry via WhatsApp/);
+});
+
+test('approved Desktop logo, typography, palette and SEO metadata remain present',()=>{
+  assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-dark-background\.png/);
+  assert.match(html,/assets\/brand\/approved\/modi-holidays-logo-light-background\.png/);
+  assert.match(html,/social-sharing-approved\.png/);
+  assert.match(html,/Cormorant\+Garamond/);assert.match(html,/Manrope/);
+  for(const color of ['#371722','#CBB18B','#F6F2EB','#FEFDF8','#252126','#756D6A']) assert.ok(html.toLowerCase().includes(color.toLowerCase()),`missing Desktop color ${color}`);
+  assert.doesNotMatch(html,/name="robots" content="noindex/);
+  assert.match(html,/rel="canonical"/);assert.match(html,/<meta name="description"/);
 });

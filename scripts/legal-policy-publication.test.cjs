@@ -221,7 +221,9 @@ test('published policy routes use root-relative shared assets and the homepage h
       assert.equal(response.status, 200, `/${route}`);
       const html = await response.text();
       for (const className of requiredShellClasses) {
-        const baseline = ['site-footer', 'footer-grid', 'footer-bottom'].includes(className) ? home : about;
+        // Approved policy pages keep the existing public shell used by About; the
+        // homepage's bespoke footer is intentionally a separate approved design.
+        const baseline = about;
         assert.match(baseline, new RegExp(`class=["'][^"']*\\b${className}\\b`), `approved public shell missing ${className}`);
         assert.match(html, new RegExp(`class=["'][^"']*\\b${className}\\b`), `/${route} missing shared ${className}`);
       }

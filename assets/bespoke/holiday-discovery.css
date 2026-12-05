@@ -1,0 +1,140 @@
+.discovery {
+  max-width: 1250px;
+  margin-inline: auto;
+  padding-block: clamp(42px, 7vw, 88px);
+}
+.discovery h2 {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(36px, 5vw, 64px);
+  line-height: .98;
+  color: var(--wine);
+  margin: 0 0 18px;
+}
+.discovery .sub { max-width: 73ch; margin: 0 0 26px; font-size: 1rem; }
+.discovery [hidden], .discovery-dialog [hidden] { display: none; }
+.discovery-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.discovery-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+  max-width: 640px;
+  min-inline-size: 0;
+}
+.discovery-tabs label { position: relative; min-width: 0; cursor: pointer; }
+.discovery-tabs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.discovery-tabs span {
+  display: grid;
+  min-height: 48px;
+  padding: 8px 3px;
+  place-items: center;
+  border: 1px solid #af91a7;
+  border-radius: 6px;
+  color: var(--wine);
+  background: var(--paper);
+  font-size: clamp(.875rem, 2.4vw, 1rem);
+  font-weight: 800;
+  text-align: center;
+}
+.discovery-tabs input:checked + span { color: var(--paper); background: var(--wine); border-color: var(--wine); }
+.discovery-tabs input:focus-visible + span, .discovery a:focus-visible,
+.discovery summary:focus-visible, .discovery-dialog :focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+.discovery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.discovery-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.discovery-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid #ead8e6;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.discovery-photo { margin: 0; }
+.discovery-photo img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+.discovery-photo figcaption { color: var(--muted); padding: 6px 18px 0; font-size: .75rem; overflow-wrap: anywhere; }
+.discovery-photo a, .discovery-card small a, .discovery-links a { color: var(--wine); text-decoration: underline; text-underline-offset: .2em; }
+.discovery-body { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; }
+.discovery-body h3 {
+  margin: 0;
+  color: var(--wine);
+  font: 700 clamp(1.55rem, 3vw, 2rem) / 1.08 "Cormorant Garamond", Georgia, serif;
+}
+.discovery-body h3 a { color: inherit; text-decoration: underline; text-underline-offset: .13em; text-decoration-thickness: 1px; }
+.discovery-body p { margin: 0; line-height: 1.55; }
+.discovery-body .discovery-meta { font-size: .875rem; font-weight: 750; color: var(--wine); }
+.discovery-body .discovery-cta { margin-top: auto; padding: 12px 16px; min-height: 44px; font-size: .875rem; white-space: normal; }
+.discovery-body small { font-size: .75rem; }
+.discovery-links { margin: 18px 0 0; }
+.discovery-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 750; }
+#worlds, .discovery-band { border-top: 1px solid #ead8e6; }
+.discovery-band { background: #f7edf4; }
+.discovery-calendar { margin-top: 22px; }
+.discovery-calendar summary, .discovery-more summary, .duration-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid var(--wine);
+  border-radius: 40px;
+  color: var(--wine);
+  cursor: pointer;
+  font-weight: 800;
+  list-style: none;
+}
+.discovery-calendar summary::-webkit-details-marker,
+.discovery-more summary::-webkit-details-marker,
+.duration-more summary::-webkit-details-marker { display: none; }
+.discovery-calendar summary::after, .discovery-more summary::after,
+.duration-more summary::after { content: "+"; margin-left: 10px; font-size: 1.1em; }
+.discovery-calendar[open] > summary::after, .discovery-more[open] > summary::after,
+.duration-more[open] > summary::after { content: "−"; }
+.discovery-calendar[open] .discovery-grid, .discovery-more[open] .discovery-grid,
+.duration-more[open] .discovery-grid { margin-top: 18px; }
+.discovery-more, .duration-more { margin-top: 18px; }
+.duration-more summary { font-size: .9rem; }
+.discovery-story .eyebrow { color: #ffd9a8; }
+.discovery-story .text-link { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; }
+.discovery-dialog {
+  border: 1px solid #ead8e6;
+  border-radius: 14px;
+  padding: 26px;
+  width: min(500px, calc(100% - 28px));
+  max-height: calc(100% - 32px);
+  color: var(--ink);
+  background: var(--paper);
+}
+.discovery-dialog::backdrop { background: rgba(41, 35, 43, .64); }
+.discovery-dialog form { display: grid; gap: 14px; }
+.discovery-dialog h2 { color: var(--wine); margin: 0 44px 0 0; font: 700 2.2rem / 1 "Cormorant Garamond", Georgia, serif; }
+.discovery-dialog p { margin: 0; line-height: 1.5; }
+.discovery-dialog label { display: grid; gap: 4px; font-weight: 700; }
+.discovery-dialog label span { font-weight: 400; }
+.discovery-dialog select, .discovery-dialog input:not([type=checkbox]) {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #af91a7;
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+  background: var(--paper);
+  color: var(--ink);
+}
+.discovery-dialog .discovery-consent { grid-template-columns: auto 1fr; align-items: start; font-size: .875rem; }
+.discovery-consent input { width: 18px; height: 18px; margin: 2px 6px 0 0; accent-color: var(--wine); }
+.discovery-close { position: absolute; top: 12px; right: 12px; min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--wine); cursor: pointer; font-size: 1.8rem; }
+@media (max-width: 900px) {
+  .discovery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .discovery-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}

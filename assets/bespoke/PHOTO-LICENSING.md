@@ -1,8 +1,8 @@
-# Homepage photograph provenance audit — 2 November 2026
+# Homepage photograph provenance audit — 3 November 2026
 
-Scope: all 5 unique photographs currently used by the prototype. Five travel-card images now use documented catalogue photographs; no source catalogue or image files changed.
+Scope: all 6 unique photographs currently used by the prototype. Five travel-card images now use documented catalogue photographs; no source catalogue or image files changed.
 
-All photographs currently used by the homepage map to documented catalogue sources. The owner authorised replacement of the unverified hero; the new hero is Kerala backwaters by Vyacheslav Argenberg, CC BY 4.0, with author/source/licence and modification credits in the footer. Approved transparent raster logos are installed. No original embedded reference photographs remain in the rendered homepage. Retained source-reference files are not publication artwork.
+The approved Santorini-style hero is user-confirmed ChatGPT-generated artwork from text-only input, with no reference photographs uploaded. Input check completed on owner attestation; original generation record remains pending verification. This supersedes the earlier stock-licensing classification and rejected Kerala hero. Approved raster logos remain unchanged. No merge or deployment is authorised.
 
 ## assets/photos/mh-001.webp
 
@@ -39,18 +39,18 @@ All photographs currently used by the homepage map to documented catalogue sourc
 
 ## assets/photos/mh-002.webp
 
-- Usage: Manali India 5 (the cleared catalogue photograph also used for MH-025)
-- SHA-256: `5a837278e782cc1e9d1039523e1d43a4a3de1f2e22c80364b22f696402dcc545`
-- Original source: [Manali India 5](https://commons.wikimedia.org/wiki/File:Manali_India_5.jpg)
-- Author: Philip Nalangan
-- Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
-- Source and licence are recorded in the catalogue image manifest and IMAGE-CREDITS.md; the local WebP copy is reused from MH-025.
+- Usage: Simsa Manali East Himachal Oct22 A7C 03328
+- SHA-256: `9bad281c802c07ee931b42c6a38a097c77bb35d81a1c2099e5b908402172a87b`
+- Original source: [Simsa Manali East Himachal Oct22 A7C 03328](https://commons.wikimedia.org/wiki/File:Simsa_Manali_East_Himachal_Oct22_A7C_03328.jpg)
+- Author: Timothy A. Gonsalves
+- Licence: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- Source licence declaration checked on Wikimedia Commons on 2 November 2026.
 - Changes: Resized and converted to WebP; displayed with object-fit cropping.
 - Keep author, source and licence links, and change notice. For CC BY-SA adaptations, retain the same or a compatible licence.
 
 ## assets/photos/mh-003.webp
 
-- Usage: Kerala backwaters, Houseboats, India; Hero desktop/mobile background
+- Usage: Kerala backwaters, Houseboats, India
 - SHA-256: `8f92248de1da6f61f7c51e2ddec8f00fce6fe9fb218dd69393bb241aa440dc31`
 - Original source: [Kerala backwaters, Houseboats, India](https://commons.wikimedia.org/wiki/File:Kerala_backwaters,_Houseboats,_India.jpg)
 - Author: Vyacheslav Argenberg
@@ -58,6 +58,19 @@ All photographs currently used by the homepage map to documented catalogue sourc
 - Source licence declaration checked on Wikimedia Commons on 2 November 2026.
 - Changes: Resized and converted to WebP; displayed with object-fit cropping.
 - Keep author, source and licence links, and change notice. For CC BY-SA adaptations, retain the same or a compatible licence.
+
+## assets/bespoke/d3ecc59c78c187be.webp
+
+- Usage: Hero desktop/mobile background
+- SHA-256: `d3ecc59c78c187be42994e50d40543c50b1fbffd83111b305107d662f27c34cf`
+- Classification: user-confirmed ChatGPT-generated artwork, not a stock photograph.
+- Owner confirmation (3 November 2026): generated from text only; no reference photographs uploaded.
+- Input provenance check: completed based on owner attestation. No independent generation-history verification is claimed.
+- Generation record: pending verification; original conversation/export has not been supplied.
+- Source: owner-supplied reference HTML, embedded WebP extracted byte-for-byte.
+- Terms: https://openai.com/policies/row-terms-of-use/ (checked 3 November 2026). Output ownership is assigned between the user and OpenAI to the extent permitted by law; users must have the necessary rights to their inputs.
+- Visual approval: original Santorini-style hero retained at owner request. Kerala hero rejected and removed from homepage use.
+- Machine-readable record: assets/bespoke/hero-provenance.json.
 
 ## Replacement notes
 

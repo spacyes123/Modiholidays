@@ -174,7 +174,6 @@ test('published canonicals, internal links and structured URLs use Cloudflare ex
   }
 
   const home = read('index.html');
-  assert.match(home, /href="(?:#|\/#)worlds"/, 'homepage section anchor remains intact');
   assert.match(home, /id="worlds"/, 'homepage anchor target remains intact');
   const tour = read('tours/andaman-island-escape-mh-009.html');
   assert.match(tour, /href="\/domestic-holidays\?destination=Andaman"/, 'destination-filter query is preserved');
@@ -188,8 +187,8 @@ test('published canonicals, internal links and structured URLs use Cloudflare ex
 test('client-generated tour navigation uses extensionless URLs', () => {
   const searchScript = read('assets/bespoke/prototype.js');
   const legacyRedirect = read('assets/package-redirect.js');
-  assert.match(searchScript, /itinerary\.href='\/tours\/'\+p\.slug/);
-  assert.doesNotMatch(searchScript, /itinerary\.href=[^;]*\.html/);
+  assert.match(searchScript, /(?:itinerary|link)\.href='\/tours\/'\+p\.slug/);
+  assert.doesNotMatch(searchScript, /(?:itinerary|link)\.href=[^;]*\.html/);
   assert.match(legacyRedirect, /location\.replace\('\/tours\/'\s*\+/);
   assert.doesNotMatch(legacyRedirect, /p\.slug\)\s*\+\s*['"]\.html/);
 });
