@@ -45,6 +45,8 @@ body{font-family:Manrope,Arial,sans-serif}.serif,h1,h2,h3,.proof strong,.dialog 
 .quote{padding:clamp(64px,5.5vw,80px) 24px}
 #scheduled-holidays .discovery-grid{grid-template-columns:minmax(0,1fr);max-width:620px;margin-inline:auto}
 #scheduled-holidays>h2{text-align:center}
+/* Let the following section's top padding provide the transition gap. */
+#worlds,#scheduled-holidays{padding-bottom:0}
 @media(max-width:700px){
   .section:not(.discovery){padding:52px 20px}
   .section:not(.discovery) .section-head{margin-bottom:24px}

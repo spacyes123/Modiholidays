@@ -142,6 +142,7 @@ test('homepage section spacing stays measured and the single group card has no e
   assert.match(styles,/\.quote\{padding:clamp\(64px,5\.5vw,80px\) 24px\}/);
   assert.match(styles,/#scheduled-holidays \.discovery-grid\{grid-template-columns:minmax\(0,1fr\);max-width:620px;margin-inline:auto\}/);
   assert.match(styles,/#scheduled-holidays>h2\{text-align:center\}/);
+  assert.match(styles,/#worlds,#scheduled-holidays\{padding-bottom:0\}/);
   assert.match(styles,/@media\(max-width:700px\)\{[\s\S]*?#scheduled-holidays>h2\{text-align:left\}/);
   assert.match(styles,/@media\(max-width:700px\)\{[\s\S]*?\.section:not\(\.discovery\)\{padding:52px 20px\}[\s\S]*?\.quote\{padding:52px 20px\}/);
   assert.match(html,/id="scheduled-holidays"[\s\S]*?class="discovery-grid\b/);
