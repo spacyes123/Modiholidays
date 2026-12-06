@@ -35,7 +35,30 @@ def contacts(text):
     text=re.sub(r'<a\b[^>]*\bdata-whatsapp\b[^>]*>',whatsapp_anchor,text)
     return text
 
+WHATSAPP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.52 3.48A11.8 11.8 0 0 0 12.12 0C5.58 0 .25 5.32.25 11.87c0 2.09.55 4.13 1.59 5.92L.15 24l6.36-1.67a11.9 11.9 0 0 0 5.6 1.42h.01c6.55 0 11.88-5.33 11.88-11.88 0-3.17-1.23-6.15-3.48-8.39ZM12.12 21.7a9.8 9.8 0 0 1-4.99-1.37l-.36-.21-3.77.99 1.01-3.67-.24-.38a9.8 9.8 0 1 1 8.35 4.64Zm5.38-7.34c-.29-.15-1.72-.85-1.99-.95-.27-.1-.46-.15-.65.15-.2.29-.75.95-.92 1.14-.2.29-.22.31-.51.16-.29-.15-1.23-.45-2.34-1.44-.86-.77-1.44-1.72-1.61-2.01-.17-.29-.02-.45.13-.6.13-.13.29-.34.44-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.51-.07-.15-.65-1.57-.9-2.15-.24-.57-.48-.49-.65-.5h-.56c-.2 0-.51.07-.78.37-.27.29-1.02 1-1.02 2.43s1.05 2.82 1.2 3.01c.2.2 2.06 3.15 4.99 4.42.7.3 1.25.48 1.68.61.71.23 1.36.2 1.87.12.57-.08 1.72-.7 1.97-1.38.24-.68.17-1.26.1-1.38-.07-.12-.27-.2-.56-.34Z"/></svg>'
+
+def whatsapp_float(path, message=None):
+    if message is None and path.parent.name == 'tours':
+        package = next((p for p in LIVE if p['slug'] == path.stem), None)
+        if package:
+            message = (f"Hello Modi Holidays, I am interested in {package['name']} ({package['id']}) in "
+                       f"{package['destination']}, {package['duration']}. Please help me plan this journey.")
+    message = message or 'Hello Modi Holidays, I would like help planning a holiday.'
+    href = 'https://wa.me/917666018401?' + urlencode({'text': message})
+    return (f'<a class="whatsapp-float" href="{E(href, quote=True)}" data-whatsapp '
+            f'data-message="{E(message, quote=True)}" aria-label="Contact Modi Holidays on WhatsApp">'
+            f'{WHATSAPP_ICON}<span class="wa-label">WhatsApp us</span></a>')
+
 def write(path, text):
+    # Replace any legacy widget so every generated public route has one working CTA.
+    private_policy_routes = {'privacy.html', 'terms.html', 'cancellation.html'}
+    if path.name not in ({'admin.html'} | private_policy_routes) and '</body>' in text:
+        existing = re.search(r'<a\b[^>]*class="[^"]*\bwhatsapp-float\b[^"]*"[^>]*>.*?</a>', text, re.S)
+        message_match = re.search(r'\bdata-message="([^"]*)"', existing[0]) if existing else None
+        message = html.unescape(message_match[1]) if message_match else None
+        text = re.sub(r'<a\b[^>]*class="[^"]*\bwhatsapp-float\b[^"]*"[^>]*>.*?</a>', '', text, count=1, flags=re.S)
+        text = text.replace('</body>', whatsapp_float(path, message) + '</body>', 1)
+        text = re.sub(r'<body\b', '<body data-floating-whatsapp="true"', text, count=1)
     path.write_text(contacts(text), encoding='utf-8')
 
 def photo(p, prefix='', hero=False):

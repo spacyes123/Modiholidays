@@ -73,6 +73,24 @@ def whatsapp(message):
     return 'https://wa.me/' + WHATSAPP_NUMBER + '?' + urlencode({'text': message})
 
 
+def browser_catalogue():
+    """Send the search UI only published package facts and their audited photo credits."""
+    rows = []
+    for package in CATALOGUE.values():
+        photo = PHOTOS.get(package['id'])
+        if not photo:
+            raise SystemExit(f"Published package {package['id']} has no image manifest entry.")
+        rows.append({
+            'id': package['id'], 'name': package['name'], 'category': package['category'],
+            'destination': package['destination'], 'duration': package['duration'],
+            'durationDays': days(package), 'slug': package['slug'],
+            'image': '/' + photo['small'].lstrip('/'), 'imageAlt': photo['alt'],
+            'imageSource': photo['source'], 'imageAuthor': photo['author'],
+            'license': photo['license'], 'licenseUrl': photo['licenseUrl'],
+        })
+    return json.dumps(rows, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+
+
 def enquiry(label, message, **context):
     attrs = ''.join(f' data-{key.replace("_", "-")}="{escape(str(value))}"' for key, value in context.items())
     return (f'<a class="btn btn-dark discovery-cta" href="{escape(whatsapp(message))}"'
@@ -255,7 +273,16 @@ if __name__ == '__main__':
         raise SystemExit('Approved homepage SEO metadata could not be recovered.')
     page = head_pattern.sub('', page)
     discovery_stylesheet = '<link rel="stylesheet" href="/assets/bespoke/holiday-discovery.css">'
-    head_additions = ''.join(seo_tags) + discovery_stylesheet
+    catalogue_data = f'<script id="catalogue-data" type="application/json">{browser_catalogue()}</script>'
+    if page.count('id="catalogue-data"') == 1:
+        page = re.sub(r'<script\b(?=[^>]*\bid="catalogue-data")[^>]*>.*?</script>',
+                      lambda _: catalogue_data, page, count=1, flags=re.S)
+        catalogue_insertion = ''
+    elif 'id="catalogue-data"' not in page:
+        catalogue_insertion = catalogue_data
+    else:
+        raise SystemExit('Homepage template contains duplicate catalogue-data blocks.')
+    head_additions = ''.join(seo_tags) + discovery_stylesheet + catalogue_insertion
     page = page.replace('</head>', f'{head_additions}</head>', 1)
 
     slots = {
@@ -271,6 +298,16 @@ if __name__ == '__main__':
         if page.count(slot) != 1:
             raise SystemExit(f'Expected exactly one Desktop discovery insertion point: {slot}')
         page = page.replace(slot, content, 1)
+
+    float_cta = (f'<a class="whatsapp-float home-whatsapp-float" data-home-whatsapp '
+                 f'data-message="Hello Modi Holidays, please help me plan a holiday." '
+                 f'href="{escape(whatsapp("Hello Modi Holidays, please help me plan a holiday."))}" '
+                 f'aria-label="Contact Modi Holidays on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+                 f'<path d="M20.52 3.48A11.8 11.8 0 0 0 12.12 0C5.58 0 .25 5.32.25 11.87c0 2.09.55 4.13 1.59 5.92L.15 24l6.36-1.67a11.9 11.9 0 0 0 5.6 1.42h.01c6.55 0 11.88-5.33 11.88-11.88 0-3.17-1.23-6.15-3.48-8.39ZM12.12 21.7a9.8 9.8 0 0 1-4.99-1.37l-.36-.21-3.77.99 1.01-3.67-.24-.38a9.8 9.8 0 1 1 8.35 4.64Zm5.38-7.34c-.29-.15-1.72-.85-1.99-.95-.27-.1-.46-.15-.65.15-.2.29-.75.95-.92 1.14-.2.29-.22.31-.51.16-.29-.15-1.23-.45-2.34-1.44-.86-.77-1.44-1.72-1.61-2.01-.17-.29-.02-.45.13-.6.13-.13.29-.34.44-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.51-.07-.15-.65-1.57-.9-2.15-.24-.57-.48-.49-.65-.5h-.56c-.2 0-.51.07-.78.37-.27.29-1.02 1-1.02 2.43s1.05 2.82 1.2 3.01c.2.2 2.06 3.15 4.99 4.42.7.3 1.25.48 1.68.61.71.23 1.36.2 1.87.12.57-.08 1.72-.7 1.97-1.38.24-.68.17-1.26.1-1.38-.07-.12-.27-.2-.56-.34Z"/></svg>'
+                 f'<span class="wa-label">WhatsApp us</span></a>')
+    if page.count('class="mobile-contact"') != 1:
+        raise SystemExit('Expected the approved mobile Call / WhatsApp / Enquire bar exactly once.')
+    page = page.replace('<div class="mobile-contact">', float_cta + '<div class="mobile-contact">', 1)
 
     route_aliases = {
         'about.html': '/about',

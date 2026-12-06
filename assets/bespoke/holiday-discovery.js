@@ -67,7 +67,9 @@
     const preferredDuration = duration || (preferredDestination && lengths?.split('|')[choice.selectedIndex - 1]);
     const details = [enquiry];
     if (preferredDestination) details.push(`Preferred destination: ${preferredDestination}.`);
+    else if (!choice.disabled) details.push('Preferred destination: Flexible.');
     if (preferredDuration) details.push(`Trip duration: ${preferredDuration}.`);
+    else if (!choice.disabled && selectedEnquiry.durations) details.push('Trip duration: Flexible.');
     if (!dates.disabled && dates.value.trim()) details.push(`Preferred travel dates: ${dates.value.trim()}.`);
     if (!travellers.disabled && travellers.value) details.push(`Travellers: ${travellers.value}.`);
 

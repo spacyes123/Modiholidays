@@ -49,6 +49,11 @@ test('all published tour pages have unique concise metadata and exactly one H1',
     const faq = graph['@graph'].find(node => node['@type'] === 'FAQPage');
     assert.ok(faq?.mainEntity?.length >= 1, `${file}: factual FAQ data missing`);
     const pkg = catalogue.find(item => item.slug === path.basename(file, '.html'));
+    const whatsappWidgets = [...html.matchAll(/<a\b[^>]*class="[^"]*\bwhatsapp-float\b[^"]*"[^>]*>[\s\S]*?<\/a>/gi)];
+    assert.equal(whatsappWidgets.length, 1, `${file}: expected one persistent WhatsApp action`);
+    assert.match(whatsappWidgets[0][0], /aria-label="Contact Modi Holidays on WhatsApp"/i, `${file}: WhatsApp action needs an accessible name`);
+    const contactMessage = decodeHtml(whatsappWidgets[0][0].match(/data-message="([^"]*)"/i)?.[1] || '');
+    for (const context of [pkg.id, pkg.name, pkg.duration]) assert.ok(contactMessage.includes(context), `${file}: WhatsApp message missing ${context}`);
     const decoded = decodeHtml(html);
     for (const day of pkg.days) assert.ok(decoded.includes(day), `${file}: itinerary day changed`);
     for (const image of html.matchAll(/<img\b[^>]*>/gi)) {
@@ -187,7 +192,7 @@ test('published canonicals, internal links and structured URLs use Cloudflare ex
 test('client-generated tour navigation uses extensionless URLs', () => {
   const searchScript = read('assets/bespoke/prototype.js');
   const legacyRedirect = read('assets/package-redirect.js');
-  assert.match(searchScript, /(?:itinerary|link)\.href='\/tours\/'\+p\.slug/);
+  assert.match(searchScript, /itinerary\.href=`\/tours\/\$\{p\.slug\}`/);
   assert.doesNotMatch(searchScript, /(?:itinerary|link)\.href=[^;]*\.html/);
   assert.match(legacyRedirect, /location\.replace\('\/tours\/'\s*\+/);
   assert.doesNotMatch(legacyRedirect, /p\.slug\)\s*\+\s*['"]\.html/);

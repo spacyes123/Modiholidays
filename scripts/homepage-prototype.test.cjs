@@ -9,6 +9,7 @@ const styles=fs.readFileSync(path.join(__dirname,'../assets/bespoke/prototype.cs
 const discovery=fs.readFileSync(path.join(__dirname,'../assets/bespoke/holiday-discovery.js'),'utf8');
 const homepageRenderer=fs.readFileSync(path.join(__dirname,'render-homepage.py'),'utf8');
 const packages=JSON.parse(fs.readFileSync(path.join(__dirname,'../assets/packages.json'),'utf8'));
+const imageManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../assets/image-manifest.json'),'utf8'));
 const planner=fs.readFileSync(path.join(__dirname,'../plan-my-holiday.html'),'utf8');
 
 test('Desktop homepage composition retains all catalogue-backed Cloud duration choices',()=>{
@@ -175,6 +176,36 @@ test('enquiry consent, contact validation, copy fallback and WhatsApp handoff pr
   assert.match(discovery,/917666018401/);
   assert.match(planner,/id="whatsapp-consent"[^>]*required/);
   assert.match(planner,/Send enquiry via WhatsApp/);
+});
+
+test('homepage search embeds all published packages with their audited photos and a persistent accessible contact action',()=>{
+  const data=html.match(/<script id="catalogue-data" type="application\/json">([\s\S]*?)<\/script>/);
+  assert.ok(data,'catalogue data must be rendered into the approved homepage template');
+  const catalogue=JSON.parse(data[1]);
+  assert.equal(catalogue.length,140);
+  const delhi=catalogue.find(p=>p.id==='MH-077');
+  assert.equal(delhi.image,'/'+imageManifest['MH-077'].small);
+  assert.equal(delhi.imageAlt,imageManifest['MH-077'].alt);
+  assert.equal(delhi.durationDays,5);
+  assert.match(delhi.imageSource,/https?:\/\//);assert.match(delhi.licenseUrl,/creativecommons\.org/);
+  const float=html.match(/<a class="whatsapp-float home-whatsapp-float"[\s\S]*?<\/a>/)?.[0]||'';
+  assert.match(float,/aria-label="Contact Modi Holidays on WhatsApp"/);
+  assert.match(float,/data-home-whatsapp/);assert.match(float,/wa-label/);
+  assert.match(float,/\.svg|<svg/);
+  assert.equal((html.match(/class="mobile-contact"/g)||[]).length,1,'keep the existing single Call / WhatsApp / Enquire mobile bar');
+  assert.match(styles,/\.home-whatsapp-float\{display:none!important\}/,'do not duplicate the home mobile contact bar');
+  assert.match(html,/id="catalogue-reset"[^>]*>Reset filters/);
+});
+
+test('tour-page builder supplies one contextual WhatsApp contact link on every generated public tour page',()=>{
+  const builder=fs.readFileSync(path.join(__dirname,'../build_site.py'),'utf8');
+  assert.match(builder,/def whatsapp_float\(path, message=None\)/);
+  assert.match(builder,/data-floating-whatsapp="true"/);
+  const sample=fs.readFileSync(path.join(__dirname,'../tours/delhi-agra-heritage-mh-077.html'),'utf8');
+  const widgets=[...sample.matchAll(/class="whatsapp-float"/g)];assert.equal(widgets.length,1);
+  assert.match(sample,/aria-label="Contact Modi Holidays on WhatsApp"/);
+  assert.match(sample,/Delhi Agra Heritage \(MH-077\)/);
+  assert.match(sample,/assets\/launch\.css/);
 });
 
 test('approved Desktop logo, typography, palette and SEO metadata remain present',()=>{
