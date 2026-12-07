@@ -49,8 +49,25 @@ def whatsapp_float(path, message=None):
             f'data-message="{E(message, quote=True)}" aria-label="Contact Modi Holidays on WhatsApp">'
             f'{WHATSAPP_ICON}<span class="wa-label">WhatsApp us</span></a>')
 
+def ensure_photography_credits_link(text):
+    if 'href="/photography-credits"' in text:
+        return text
+    def add_link(match):
+        footer_html = match[0]
+        item = '<li><a href="/photography-credits">Photography Credits</a></li>'
+        list_end = footer_html.rfind('</ul>')
+        if list_end >= 0:
+            return footer_html[:list_end] + item + footer_html[list_end:]
+        return footer_html.replace('</footer>', '<a href="/photography-credits">Photography Credits</a></footer>', 1)
+    return re.sub(r'<footer\b[\s\S]*?</footer>', add_link, text, count=1, flags=re.I)
+
 def write(path, text):
     # Replace any legacy widget so every generated public route has one working CTA.
+    # Photo attribution is presented on the dedicated credits page, not beside imagery.
+    text = re.sub(r'<(figcaption|p|small)\b(?=[^>]*\bclass="[^"]*(?:photo-credit|image-credit))[^>]*>[\s\S]*?</\1>', '', text, flags=re.I)
+    text = re.sub(r'<details\b(?=[^>]*\bclass="[^"]*photo-credits)[^>]*>[\s\S]*?</details>', '', text, flags=re.I)
+    if path.name != 'admin.html':
+        text = ensure_photography_credits_link(text)
     private_policy_routes = {'privacy.html', 'terms.html', 'cancellation.html'}
     if path.name not in ({'admin.html'} | private_policy_routes) and '</body>' in text:
         existing = re.search(r'<a\b[^>]*class="[^"]*\bwhatsapp-float\b[^"]*"[^>]*>.*?</a>', text, re.S)
@@ -69,10 +86,36 @@ def photo(p, prefix='', hero=False):
             f'src="{prefix}{E(m["image"])}" srcset="{prefix}{E(m["small"])} 640w, {prefix}{E(m["image"])} 1280w" '
             f'sizes="{"(max-width: 760px) 100vw, 850px" if hero else "(max-width: 760px) 100vw, (max-width: 1050px) 50vw, 440px"}" '
             f'width="1280" height="850" alt="{E(m["alt"], quote=True)}" '
-            f'{"fetchpriority=high" if hero else "loading=lazy"} decoding="async">'
-            f'<figcaption class="photo-credit"><a href="{E(m["source"])}" target="_blank" rel="noopener noreferrer">'
-            f'{E(m["author"] or "Wikimedia Commons contributor")} · {E(m["license"])}</a> '
-            f'· <a href="{E(m["licenseUrl"])}">License</a> · Resized / cropped</figcaption></figure>')
+            f'{"fetchpriority=high" if hero else "loading=lazy"} decoding="async"></figure>')
+
+def photography_credits_page():
+    packages = {package['id']: package for package in DATA}
+    entries = []
+    for package_id, image in sorted(PHOTOS.items(), key=lambda item: int(item[0].split('-')[1])):
+        package = packages.get(package_id)
+        title = image.get('alt') or image['source']
+        author = ' '.join((image.get('author') or 'Wikimedia Commons contributor').split())
+        entries.append(
+            f'<article class="photo-credit-entry" id="{E(package_id.lower())}" data-photo-id="{E(package_id)}">'
+            f'<h2>{E(package_id)} · {E(package["name"] if package else image["destination"])}</h2>'
+            f'<dl><dt>Photograph</dt><dd>{E(title)}</dd>'
+            f'<dt>Photographer / author</dt><dd>{E(author)}</dd>'
+            f'<dt>Source</dt><dd><a href="{E(image["source"])}" target="_blank" rel="noopener noreferrer">{E(image["source"])}</a></dd>'
+            f'<dt>Licence</dt><dd><a href="{E(image["licenseUrl"])}" target="_blank" rel="noopener noreferrer">{E(image["license"])}</a></dd>'
+            f'<dt>Changes</dt><dd>{E(image["changes"])}</dd></dl></article>')
+    page = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>Photography Credits | Modi Holidays</title>'
+            '<meta name="description" content="Photograph sources, creator credits, licences and modifications used across Modi Holidays tour pages.">'
+            '<link rel="canonical" href="https://modiholidays.in/photography-credits">'
+            '<link rel="stylesheet" href="assets/styles.css"></head><body><a class="skip-link" href="#main">Skip to content</a>'
+            f'{navigation()}<main id="main"><section class="page-hero"><div class="container">'
+            '<p class="kicker">Image attribution</p><h1>Photography Credits</h1>'
+            '<p>Photograph credits, source identification, applicable licences and modification notices for the images used across our public tour catalogue and discovery pages.</p>'
+            '</div></section><section class="section"><div class="container photography-credits-list">'
+            + ''.join(entries) + '</div></section></main>' + footer()
+            + '<script src="assets/config.js"></script><script src="assets/main.js"></script></body></html>')
+    write(ROOT/'photography-credits.html', metadata(page, 'photography-credits.html'))
 
 def trip_days(p):
     return int(p["duration"].split()[0])
@@ -168,7 +211,7 @@ for path in ROOT.glob('*.html'):
         text=re.sub(r'<figure class="destination-photo-wrap".*?</figure>',refresh_figure,text,flags=re.S)
         hero=PHOTOS.get(SETTINGS['homeHeroPackageId'])
         if hero:
-            replacement=f'<img class="hero-image" src="{E(hero["image"])}" alt="{E(hero["alt"])}" fetchpriority="high" width="1280" height="850"><p class="photo-credit"><a href="{E(hero["source"])}">{E(hero["author"])} · {E(hero["license"])}</a> · Resized / cropped</p>'
+            replacement=f'<img class="hero-image" src="{E(hero["image"])}" alt="{E(hero["alt"])}" fetchpriority="high" width="1280" height="850">'
             text=re.sub(r'<img class="hero-image"[^>]*>(?:<p class="photo-credit">.*?</p>)?',lambda _:replacement,text,flags=re.S)
         mapping={'Domestic holidays':'MH-001','International holidays':'MH-126','Group & pilgrimage tours':'MH-010','Travellers enjoying a scenic outdoor holiday':'MH-003','Travellers spending time together outdoors':'MH-003','Private family groups':'MH-001',"Friends’ group tours":'MH-042',"Friends\' group tours":'MH-042','Group itinerary planning':'MH-008','Kerala':'MH-003','Himachal Pradesh':'MH-002','Singapore':'MH-109'}
         def migrate_image(match):
@@ -177,7 +220,7 @@ for path in ROOT.glob('*.html'):
             if 'hero-image' in tag:
                 m=PHOTOS.get(SETTINGS['homeHeroPackageId'])
                 if not m:return tag
-                return f'<img class="hero-image" src="{E(m["image"])}" alt="{E(m["alt"])}" fetchpriority="high" width="1280" height="850"><p class="photo-credit"><a href="{E(m["source"])}">{E(m["author"])} · {E(m["license"])}</a> · Resized / cropped</p>'
+                return f'<img class="hero-image" src="{E(m["image"])}" alt="{E(m["alt"])}" fetchpriority="high" width="1280" height="850">'
             alt=re.search(r'alt="([^"]*)"',tag)
             id=mapping.get(html.unescape(alt[1]) if alt else '', 'MH-003')
             p=next((p for p in LIVE if p['id']==id),None)
@@ -227,4 +270,5 @@ urls=[p.name for p in ROOT.glob('*.html') if p.name not in ['admin.html','404.ht
 import subprocess, sys
 subprocess.run([sys.executable,str(ROOT/'scripts/apply-public-brand.py')],check=True)
 subprocess.run([sys.executable,str(ROOT/'scripts/render-homepage.py')],check=True)
+photography_credits_page()
 print(f'Built {len(LIVE)} tour pages and four complete static catalogues; source records unchanged.')

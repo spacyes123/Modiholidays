@@ -40,7 +40,6 @@ function createSearchCard(p,badge='',reason=''){
   const card=document.createElement('article');card.className='search-result';card.dataset.packageId=p.id;
   const figure=document.createElement('figure');figure.className='search-result-photo';
   const image=document.createElement('img');image.src=p.image;image.alt=p.imageAlt||`${p.destination} — ${p.name}`;image.loading='lazy';image.decoding='async';image.width=1280;image.height=720;figure.append(image);
-  if(p.imageSource&&p.licenseUrl){const credit=document.createElement('figcaption');const source=document.createElement('a');source.href=p.imageSource;source.textContent=p.imageAuthor||'Photograph source';source.target='_blank';source.rel='noopener noreferrer';const licence=document.createElement('a');licence.href=p.licenseUrl;licence.textContent=p.license||'Image licence';credit.append(source,document.createTextNode(' · '),licence,document.createTextNode(' · Resized / cropped'));figure.append(credit);}
   const body=document.createElement('div');body.className='search-result-body';
   if(badge){const match=document.createElement('span');match.className='search-result-badge';match.textContent=badge;body.append(match);}
   const heading=document.createElement('h3');heading.textContent=p.name;

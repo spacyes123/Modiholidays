@@ -110,7 +110,7 @@ test('production sitemap includes only indexable self-canonical public URLs', ()
   assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
   assert.equal(urls.length, new Set(urls).size, 'duplicate sitemap URL');
-  assert.equal(urls.length, 149 + (legalApproval.approved ? POLICY_FILES.length : 0), 'expected base public pages plus approved legal pages and tours');
+  assert.equal(urls.length, 150 + (legalApproval.approved ? POLICY_FILES.length : 0), 'expected base public pages plus approved legal pages and tours');
   assert.ok(!urls.some(url => /(?:terms|cancellation|privacy)\.html|package\.html|404\.html|admin\.html/.test(url)));
   if (legalApproval.approved) for (const page of POLICY_FILES) assert.ok(urls.includes(`${DOMAIN}/${page.replace(/\.html$/, '')}`));
   const titles = new Set();
@@ -305,7 +305,7 @@ test('Cloudflare production artifact includes exactly approved policies and excl
     assert.doesNotMatch(headers, /modiholidays\.in/i, 'staging noindex rules must not match production');
     const result = buildCloudflareArtifact(output);
     assert.equal(result.tourPages, 140);
-    assert.equal(result.sitemapUrls, 149 + (legalApproval.approved ? POLICY_FILES.length : 0));
+    assert.equal(result.sitemapUrls, 150 + (legalApproval.approved ? POLICY_FILES.length : 0));
     for (const file of ['admin.html', 'CNAME']) {
       assert.ok(!fs.existsSync(path.join(output, file)), `${file} must not be published`);
     }

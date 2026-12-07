@@ -74,7 +74,7 @@ def whatsapp(message):
 
 
 def browser_catalogue():
-    """Send the search UI only published package facts and their audited photo credits."""
+    """Send the search UI published package facts and display image paths."""
     rows = []
     for package in CATALOGUE.values():
         photo = PHOTOS.get(package['id'])
@@ -85,8 +85,6 @@ def browser_catalogue():
             'destination': package['destination'], 'duration': package['duration'],
             'durationDays': days(package), 'slug': package['slug'],
             'image': '/' + photo['small'].lstrip('/'), 'imageAlt': photo['alt'],
-            'imageSource': photo['source'], 'imageAuthor': photo['author'],
-            'license': photo['license'], 'licenseUrl': photo['licenseUrl'],
         })
     return json.dumps(rows, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 
@@ -102,9 +100,7 @@ def picture(package):
     return (f'<figure class="discovery-photo"><img src="{escape(p["small"])}" '
             f'srcset="{escape(p["small"])} 640w, {escape(p["image"])} 1280w" sizes="(max-width: 560px) 100vw, '
             f'(max-width: 900px) 50vw, 400px" width="1280" height="850" alt="{escape(p["alt"])}" '
-            f'loading="lazy" decoding="async"><figcaption><a href="{escape(p["source"])}">'
-            f'{escape(p["author"] or "Wikimedia Commons contributor")}</a> · '
-            f'<a href="{escape(p["licenseUrl"])}">{escape(p["license"])}</a> · Cropped</figcaption></figure>')
+            f'loading="lazy" decoding="async"></figure>')
 
 
 def package_card(key, p):

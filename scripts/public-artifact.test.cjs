@@ -40,10 +40,11 @@ test('Cloudflare artifact contains all published catalogue pages and approved ho
   assert.match(visibleHomepageText, /The World, Exceptionally Yours\./);
   assert.match(homepage, /assets\/bespoke\/d3ecc59c78c187be\.webp/);
   assert.match(homepage, /#55234B|#F39A24/i);
+  assert.ok(fs.existsSync(path.join(dist, 'photography-credits.html')), 'public photography credits page is missing');
 });
 
 test('artifact contains all unique indexable sitemap URLs with canonical files', () => {
-  const expectedUrls = 149 + (legalApproval.approved ? POLICY_FILES.length : 0);
+  const expectedUrls = 150 + (legalApproval.approved ? POLICY_FILES.length : 0);
   assert.equal(urls.length, expectedUrls);
   assert.equal(new Set(urls).size, expectedUrls);
   for (const value of urls) {

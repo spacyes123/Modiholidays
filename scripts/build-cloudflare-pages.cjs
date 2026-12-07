@@ -42,9 +42,10 @@ function placePolicyPages(output, approvedPages, reviewPages, mode = 'deploy') {
   const pages = approvedPages || (mode === 'review' ? reviewPages : null);
   if (!pages) return 0;
   for (const [name, html] of Object.entries(pages)) {
-    const page = mode === 'review'
+    let page = mode === 'review'
       ? html.replace('</head>', '<meta name="robots" content="noindex,nofollow"></head>')
       : publicLegalHtml(html);
+    page = photographyCreditsLink(page);
     fs.writeFileSync(path.join(output, name), policyLinks(page, true), 'utf8');
     if (mode === 'review') {
       const aliasDirectory = path.join(output, name.replace(/\.html$/, ''));
@@ -54,6 +55,16 @@ function placePolicyPages(output, approvedPages, reviewPages, mode = 'deploy') {
   }
   if (mode === 'review') fs.writeFileSync(path.join(output, 'LOCAL-LEGAL-REVIEW-ONLY.txt'), 'Private local review build. Contains policies that are not approved for publication. Never deploy this directory.\n', 'utf8');
   return Object.keys(pages).length;
+}
+
+function photographyCreditsLink(html) {
+  if (/href=["']\/photography-credits["']/i.test(html)) return html;
+  return html.replace(/<footer\b[\s\S]*?<\/footer>/i, footer => {
+    const item = '<li><a href="/photography-credits">Photography Credits</a></li>';
+    const listEnd = footer.lastIndexOf('</ul>');
+    if (listEnd >= 0) return footer.slice(0, listEnd) + item + footer.slice(listEnd);
+    return footer.replace('</footer>', '<a href="/photography-credits">Photography Credits</a></footer>');
+  });
 }
 
 function copyPublicTree(source, destination, includePolicyLinks) {

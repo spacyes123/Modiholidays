@@ -187,7 +187,8 @@ test('homepage search embeds all published packages with their audited photos an
   assert.equal(delhi.image,'/'+imageManifest['MH-077'].small);
   assert.equal(delhi.imageAlt,imageManifest['MH-077'].alt);
   assert.equal(delhi.durationDays,5);
-  assert.match(delhi.imageSource,/https?:\/\//);assert.match(delhi.licenseUrl,/creativecommons\.org/);
+  assert.equal(delhi.imageSource, undefined, 'source credits belong on the dedicated Photography Credits page, not in the search payload');
+  assert.equal(delhi.licenseUrl, undefined, 'licence details belong on the dedicated Photography Credits page, not in the search payload');
   const float=html.match(/<a class="whatsapp-float home-whatsapp-float"[\s\S]*?<\/a>/)?.[0]||'';
   assert.match(float,/aria-label="Contact Modi Holidays on WhatsApp"/);
   assert.match(float,/data-home-whatsapp/);assert.match(float,/wa-label/);

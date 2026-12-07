@@ -116,7 +116,7 @@ for file in files:
             anchor_page=Page();anchor_page.feed(target.read_text(encoding='utf-8'))
             check(unquote(url.fragment) in anchor_page.ids,f'Broken local fragment {file.name}: {link}')
     relative=file.name if is_staged_policy else file.relative_to(ROOT).as_posix()
-    if relative=='index.html' or (relative in [f'{name}.html' for name in ['about','contact','domestic-holidays','group-tours','international-holidays','packages','pilgrimage-tours','plan-my-holiday']] or relative.startswith('tours/')):
+    if relative=='index.html' or (relative in [f'{name}.html' for name in ['about','contact','domestic-holidays','group-tours','international-holidays','packages','pilgrimage-tours','plan-my-holiday','photography-credits']] or relative.startswith('tours/')):
         expected=DOMAIN+('/' if relative=='index.html' else '/'+relative[:-5])
         check(page.canonical==[expected],f'Canonical must be extensionless for {relative}: {page.canonical}')
         check(page.metadata.get('og:url')==expected,f'og:url must match extensionless canonical for {relative}')
@@ -130,7 +130,7 @@ for file in files:
 tree=ET.parse(ROOT/'sitemap.xml')
 namespace={'sm':'http://www.sitemaps.org/schemas/sitemap/0.9'}
 sitemap_urls=[node.text or '' for node in tree.findall('.//sm:loc',namespace)]
-expected_sitemap_count=149+(len(POLICY_FILES) if approved_policies else 0)
+expected_sitemap_count=150+(len(POLICY_FILES) if approved_policies else 0)
 check(len(sitemap_urls)==expected_sitemap_count,f'Sitemap must contain {expected_sitemap_count} URLs for current policy approval state')
 check(len(set(sitemap_urls))==len(sitemap_urls),'Sitemap URLs must be unique')
 for value in sitemap_urls:

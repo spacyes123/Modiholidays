@@ -1,6 +1,6 @@
 # Destination image credits
 
-Source metadata retrieved and photographs visually reviewed on 29 October 2026. All 140 packages use local WebP files with per-package source and licence records; some packages may intentionally reuse the same cleared source image. Images retain their respective original licences. Resizing, WebP conversion and display cropping are disclosed beside the images. CC BY-SA derivatives are distributed under their corresponding share-alike licences.
+Source metadata retrieved and photographs visually reviewed on 29 October 2026. All 140 packages use local WebP files with per-package source and licence records; some packages may intentionally reuse the same cleared source image. Images retain their respective original licences. The public Photography Credits page is generated from `assets/image-manifest.json` and provides each image's creator, source, licence and modification notice without adding labels to the photographs themselves. CC BY-SA derivatives are distributed under their corresponding share-alike licences.
 
 Photos illustrate destinations, without promising a particular accommodation or included service. Source identification is based on the linked Commons file metadata and visual review, not independent geolocation or a legal warranty of uploader provenance.
 
