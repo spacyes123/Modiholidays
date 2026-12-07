@@ -69,11 +69,11 @@ function photographyCreditsLink(html) {
 
 function analyticsPreferencesLink(html) {
   if (/data-analytics-preferences/.test(html)) return html;
-  const item = '<li><a href="#privacy-choices" data-analytics-preferences>Privacy choices</a></li>';
+  const item = '<li><a href="/privacy" data-analytics-preferences>Cookie Preferences</a></li>';
   return html.replace(/<footer\b[\s\S]*?<\/footer>/i, footer => {
     const lastListEnd = footer.lastIndexOf('</ul>');
     if (lastListEnd >= 0) return footer.slice(0, lastListEnd) + item + footer.slice(lastListEnd);
-    return footer.replace('</footer>', '<p><a href="#privacy-choices" data-analytics-preferences>Privacy choices</a></p></footer>');
+    return footer.replace('</footer>', '<p><a href="/privacy" data-analytics-preferences>Cookie Preferences</a></p></footer>');
   });
 }
 

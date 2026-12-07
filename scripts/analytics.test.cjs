@@ -33,12 +33,16 @@ test('GA4 bootstrap appears exactly once on every indexable sitemap page and now
     assert.equal([...html.matchAll(/src=["']\/assets\/ga4-consent\.js["']/gi)].length, 1, url.href);
     assert.equal([...html.matchAll(/data-measurement-id=["']G-ZVD0HEJK06["']/g)].length, 1, url.href);
     assert.match(html, /data-analytics-preferences/, `privacy choice control missing: ${url.href}`);
+    assert.match(html, /Cookie Preferences/, `footer preference label missing: ${url.href}`);
     assert.doesNotMatch(html, /googletagmanager\.com\/gtag\/js|google-analytics\.com/, `unconsented external tag in HTML: ${url.href}`);
     assert.doesNotMatch(html.match(/<meta\s+name=["']robots["'][^>]*>/i)?.[0] || '', /noindex/i, `sitemap page should be indexable: ${url.href}`);
   }
   const source = fs.readFileSync(path.join(dist, 'assets/ga4-consent.js'), 'utf8');
   assert.match(pages[0].html, /data-measurement-id=["']G-ZVD0HEJK06["']/);
   assert.doesNotMatch(source, /localStorage|sessionStorage/);
+  assert.match(source, /mh_analytics_consent/);
+  assert.match(source, /Max-Age=\$\{CONSENT_MAX_AGE\}/);
+  assert.match(source, /CONSENT_MAX_AGE\s*=\s*60\s*\*\s*60\s*\*\s*24\s*\*\s*180/);
   const allHtml = fs.readdirSync(dist, { withFileTypes: true })
     .filter(entry => entry.isFile() && entry.name.endsWith('.html'))
     .map(entry => fs.readFileSync(path.join(dist, entry.name), 'utf8'));
@@ -57,7 +61,7 @@ test('approved policy wording and exact hashes remain unchanged', () => {
   assert.match(privacy, /does not include analytics or advertising scripts or code that sets browser cookies or uses local storage/i);
 });
 
-function fakeElement() {
+function fakeElement(shadow, panel, message, actions) {
   return {
     hidden: false, children: [], listeners: {}, dataset: {},
     setAttribute() {}, addEventListener(name, fn) { this.listeners[name] = fn; },
@@ -68,26 +72,31 @@ function fakeElement() {
   };
 }
 
-const panel = { hidden: false };
-const message = { textContent: '' };
-const actions = { children: [], replaceChildren(...items) { this.children = items; }, append(...items) { this.children.push(...items); } };
-const shadow = { innerHTML: '', querySelector(selector) { return selector === '.panel' ? panel : selector === '.message' ? message : actions; } };
-
-test('GA4 is blocked before explicit consent, sends one page_view after opt-in, and allowlists non-PII parameters', () => {
+function harness({ cookieWritable = true, initialCookie = '', protocol = 'https:' } = {}) {
   const listeners = {};
   const appendedScripts = [];
   const elements = new Map();
+  const panel = { hidden: false };
+  const message = { textContent: '' };
+  const actions = { children: [], replaceChildren(...items) { this.children = items; }, append(...items) { this.children.push(...items); } };
+  const shadow = { innerHTML: '', querySelector(selector) { return selector === '.panel' ? panel : selector === '.message' ? message : actions; } };
+  const cookies = new Map();
+  const cookieWrites = [];
+  if (initialCookie) {
+    const [name, value] = initialCookie.split('=');
+    cookies.set(name, value);
+  }
   const googleScript = () => ({ dataset: {}, setAttribute() {}, addEventListener(name, fn) { this.listeners ||= {}; this.listeners[name] = fn; } });
   const currentScript = { dataset: {
     measurementId, pageType: 'tour', tourId: 'MH-001', destination: 'Kashmir',
     tourCategory: 'Domestic', tourDuration: '7 Days / 6 Nights'
   } };
   const doc = {
-    currentScript, title: 'Kashmir Family Discovery | Modi Holidays', cookie: '',
+    currentScript, title: 'Kashmir Family Discovery | Modi Holidays',
     referrer: 'https://search.example/search?q=private%40example.com',
     head: { append(node) { appendedScripts.push(node); } },
     body: { append(node) { elements.set('ui', node); } },
-    createElement(tag) { return tag === 'div' ? fakeElement() : googleScript(); },
+    createElement(tag) { return tag === 'div' ? fakeElement(shadow, panel, message, actions) : googleScript(); },
     getElementById(id) {
       if (id === 'holiday-destination') return { options: [{ value: '' }, { value: 'Delhi & Agra' }], value: 'Delhi & Agra' };
       if (id === 'holiday-category') return { value: 'Domestic' };
@@ -96,24 +105,49 @@ test('GA4 is blocked before explicit consent, sends one page_view after opt-in, 
     },
     addEventListener(name, fn) { (listeners[name] ||= []).push(fn); }
   };
-  const win = { dataLayer: [], location: { origin: 'https://modiholidays.in', pathname: '/tours/kashmir-family-discovery-mh-001', href: 'https://modiholidays.in/tours/kashmir-family-discovery-mh-001?email=private@example.com' } };
+  Object.defineProperty(doc, 'cookie', {
+    get() {
+      if (!cookieWritable) throw new Error('cookies unavailable');
+      return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+    },
+    set(value) {
+      if (!cookieWritable) throw new Error('cookies unavailable');
+      cookieWrites.push(value);
+      const [pair, ...attributes] = value.split(';');
+      const [name, cookieValue] = pair.trim().split('=');
+      if (/Max-Age=0/i.test(attributes.join(';'))) cookies.delete(name);
+      else cookies.set(name, cookieValue);
+    }
+  });
+  const win = { dataLayer: [], reloads: 0, location: { origin: `${protocol}//modiholidays.in`, protocol, hostname: 'modiholidays.in', pathname: '/tours/kashmir-family-discovery-mh-001', href: `${protocol}//modiholidays.in/tours/kashmir-family-discovery-mh-001?email=private@example.com`, reload() { win.reloads += 1; } } };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'assets/ga4-consent.js'), 'utf8'), {
     window: win, document: doc, location: win.location, URL, encodeURIComponent,
     setTimeout, clearTimeout, Date, Set, Number, String, RegExp
   });
+  return { win, doc, listeners, appendedScripts, elements, actions, message, panel, cookies, cookieWrites };
+}
+
+test('GA4 is blocked before explicit consent, persists choices for 180 days, sends one page_view after opt-in, and allowlists non-PII parameters', () => {
+  const { win, doc, listeners, appendedScripts, elements, actions, message, panel, cookies, cookieWrites } = harness();
   assert.equal(appendedScripts.length, 0, 'no Google request before a choice');
   assert.equal(win.dataLayer.length, 0, 'no pre-consent event queue');
   const ui = elements.get('ui');
   assert.ok(ui);
-  assert.match(message.textContent, /loads only if you allow/i);
+  assert.match(message.textContent, /loads only after you accept/i);
   assert.match(message.textContent, /not sent to Google/i);
-  const initialReject = actions.children.find(button => button.textContent === 'Reject analytics');
+  assert.match(message.textContent, /180 days/);
+  const initialReject = actions.children.find(button => button.textContent === 'Reject Analytics');
   initialReject.listeners.click();
   assert.equal(appendedScripts.length, 0, 'rejecting analytics still makes no Google request');
+  assert.equal(cookies.get('mh_analytics_consent'), 'rejected');
+  assert.match(cookieWrites[0], /Max-Age=15552000; Path=\/; SameSite=Lax; Secure/);
   win.__mhGa4Controller.open();
-  const accept = actions.children.find(button => button.textContent === 'Allow analytics');
+  const accept = actions.children.find(button => button.textContent === 'Accept Analytics');
   accept.listeners.click();
   assert.equal(appendedScripts.length, 1);
+  assert.equal(cookies.get('mh_analytics_consent'), 'accepted');
+  assert.match(cookieWrites.find(value => value.startsWith('mh_analytics_consent=accepted')), /Secure/);
+  assert.match(doc.cookie, /mh_analytics_consent=accepted/);
   assert.match(appendedScripts[0].src, /G-ZVD0HEJK06/);
   const queued = win.dataLayer.map(args => [...args]);
   const pageViews = queued.filter(args => args[0] === 'event' && args[1] === 'page_view');
@@ -168,12 +202,44 @@ test('GA4 is blocked before explicit consent, sends one page_view after opt-in, 
   assert.deepEqual(whatsappEvents.map(args => args[2].source_section), ['package-aside', 'floating-contact', 'mobile-contact']);
   assert.doesNotMatch(JSON.stringify(eventQueue), /Private Name|private@example\.com|9000000000|Private%20enquiry/);
   win.__mhGa4Controller.open();
-  const stop = actions.children.find(button => button.textContent === 'Turn off analytics');
+  const keep = actions.children.find(button => button.textContent === 'Keep Analytics');
+  assert.ok(keep, 'Cookie Preferences can retain the current accepted choice');
+  keep.listeners.click();
+  assert.equal(panel.hidden, true);
+  win.__mhGa4Controller.open();
+  cookies.set('_ga', 'test-analytics-cookie');
+  const stop = actions.children.find(button => button.textContent === 'Reject Analytics');
   stop.listeners.click();
   assert.equal(win.__mhGa4Controller.enabled, false);
+  assert.equal(cookies.get('mh_analytics_consent'), 'rejected');
+  assert.equal(cookies.has('_ga'), false, 'withdrawal clears first-party GA cookies');
+  assert.equal(win.reloads, 1, 'withdrawal unloads the already-loaded tag immediately');
   const updates = [...win.dataLayer].filter(args => args[0] === 'consent' && args[1] === 'update');
   assert.equal(updates.length, 1, 'withdrawal after opt-in is reflected');
   assert.equal(updates[0][2].analytics_storage, 'denied');
+  const eventCountAfterWithdrawal = win.dataLayer.filter(args => args[0] === 'event').length;
+  win.__mhGa4Controller.emit('whatsapp_click', { destination: 'Kashmir' });
+  assert.equal(win.dataLayer.filter(args => args[0] === 'event').length, eventCountAfterWithdrawal, 'withdrawal blocks subsequent custom events');
+});
+
+test('saved acceptance is honored on a later page, saved rejection remains analytics-free, and unavailable cookies fail closed', () => {
+  const accepted = harness({ initialCookie: 'mh_analytics_consent=accepted' });
+  assert.equal(accepted.appendedScripts.length, 1, 'prior affirmative consent loads GA on the next page');
+  assert.equal(accepted.win.dataLayer.filter(args => args[0] === 'event' && args[1] === 'page_view').length, 1);
+  const rejected = harness({ initialCookie: 'mh_analytics_consent=rejected' });
+  assert.equal(rejected.appendedScripts.length, 0, 'saved rejection does not request Google scripts');
+  assert.equal(rejected.win.dataLayer.length, 0);
+  const unavailable = harness({ cookieWritable: false });
+  const accept = unavailable.actions.children.find(button => button.textContent === 'Accept Analytics');
+  accept.listeners.click();
+  assert.equal(unavailable.appendedScripts.length, 0, 'storage failure keeps analytics off');
+  assert.match(unavailable.message.textContent, /will stay off/i);
+  assert.equal(unavailable.win.__mhGa4Controller.enabled, false);
+  const rejectWithoutStorage = harness({ cookieWritable: false });
+  rejectWithoutStorage.actions.children.find(button => button.textContent === 'Reject Analytics').listeners.click();
+  assert.equal(rejectWithoutStorage.appendedScripts.length, 0, 'reject works without browser storage');
+  assert.match(rejectWithoutStorage.message.textContent, /Analytics remain off/i);
+  assert.equal(rejectWithoutStorage.win.__mhGa4Controller.enabled, false);
 });
 
 test('all six required event names are declared and the GA config disables auto page_view and ads signals', () => {
@@ -185,4 +251,6 @@ test('all six required event names are declared and the GA config disables auto 
   assert.match(source, /allow_google_signals:\s*false/);
   assert.match(source, /allow_ad_personalization_signals:\s*false/);
   assert.match(source, /analytics_storage:\s*'denied'/);
+  const builder = fs.readFileSync(path.join(root, 'scripts/build-cloudflare-pages.cjs'), 'utf8');
+  assert.match(builder, /Cookie Preferences/);
 });

@@ -1,7 +1,7 @@
 /*
  * Modi Holidays GA4: Basic Consent Mode.
- * No Google request, cookie, or event is created until the visitor opts in.
- * Consent is deliberately page-scoped; no choice is written to cookies or storage.
+ * The first-party consent cookie lasts 180 days. No Google request or event is
+ * created without a saved affirmative choice; storage failures fail closed.
  */
 (() => {
   'use strict';
@@ -19,11 +19,45 @@
   const tourCategory = CATEGORIES.has(bootstrap.dataset.tourCategory || '') ? bootstrap.dataset.tourCategory : '';
   const tourDestination = (bootstrap.dataset.destination || '').slice(0, 70);
   const tourDuration = (bootstrap.dataset.tourDuration || '').slice(0, 40);
+  const CONSENT_COOKIE = 'mh_analytics_consent';
+  const CONSENT_MAX_AGE = 60 * 60 * 24 * 180;
   let enabled = false;
+  let choice = readChoice();
   let loaded = false;
   let pageViewSent = false;
   let panel;
   let shadow;
+
+  function readChoice() {
+    try {
+      const entry = document.cookie.split(';').map(part => part.trim())
+        .find(part => part.startsWith(`${CONSENT_COOKIE}=`));
+      const value = entry ? decodeURIComponent(entry.slice(CONSENT_COOKIE.length + 1)) : '';
+      return value === 'accepted' || value === 'rejected' ? value : '';
+    } catch { return ''; }
+  }
+
+  function storeChoice(value) {
+    try {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${CONSENT_COOKIE}=${value}; Max-Age=${CONSENT_MAX_AGE}; Path=/; SameSite=Lax${secure}`;
+      return readChoice() === value;
+    } catch { return false; }
+  }
+
+  function clearAnalyticsCookies() {
+    try {
+      const names = document.cookie.split(';').map(item => item.trim().split('=')[0])
+        .filter(name => /^_ga(?:_|$)|^_gid$|^_gat(?:_|$)/.test(name));
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      for (const name of names) {
+        document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax${secure}`;
+        if (location.hostname === 'modiholidays.in' || location.hostname.endsWith('.modiholidays.in')) {
+          document.cookie = `${name}=; Max-Age=0; Path=/; Domain=modiholidays.in; SameSite=Lax${secure}`;
+        }
+      }
+    } catch { /* The consent denial still blocks subsequent app events. */ }
+  }
 
   function cleanDestination(value) {
     const select = document.getElementById('holiday-destination');
@@ -156,49 +190,99 @@
   function showPreferences() {
     const message = shadow.querySelector('.message');
     const actions = shadow.querySelector('.actions');
-    message.textContent = 'Optional analytics help us understand which pages and catalogue features are used. Google Analytics loads only if you allow it and may use analytics cookies after consent. Form details, contact information and enquiry messages are not sent to Google. Your choice applies to this page view only.';
+    message.textContent = 'Optional analytics help us understand which pages and catalogue features are used. Google Analytics loads only after you accept and may use analytics cookies. We store your choice in a first-party preference cookie for 180 days. Form details, contact information and enquiry messages are not sent to Google.';
     actions.replaceChildren();
     if (enabled) {
       const keep = document.createElement('button');
-      keep.type = 'button'; keep.textContent = 'Keep analytics on';
+      keep.type = 'button'; keep.textContent = 'Keep Analytics';
       keep.addEventListener('click', () => { panel.hidden = true; });
       const stop = document.createElement('button');
-      stop.type = 'button'; stop.textContent = 'Turn off analytics';
+      stop.type = 'button'; stop.textContent = 'Reject Analytics';
       stop.addEventListener('click', revoke);
       actions.append(keep, stop);
     } else {
       const allow = document.createElement('button');
-      allow.type = 'button'; allow.textContent = 'Allow analytics';
-      allow.addEventListener('click', () => { enabled = true; loadTag(); panel.hidden = true; });
+      allow.type = 'button'; allow.textContent = 'Accept Analytics';
+      allow.addEventListener('click', () => {
+        if (!storeChoice('accepted')) {
+          choice = '';
+          showStorageUnavailable();
+          return;
+        }
+        choice = 'accepted';
+        enabled = true;
+        loadTag();
+        panel.hidden = true;
+      });
       const reject = document.createElement('button');
-      reject.type = 'button'; reject.textContent = 'Reject analytics';
-      reject.addEventListener('click', () => { enabled = false; panel.hidden = true; });
+      reject.type = 'button'; reject.textContent = 'Reject Analytics';
+      reject.addEventListener('click', () => {
+        enabled = false;
+        choice = storeChoice('rejected') ? 'rejected' : '';
+        clearAnalyticsCookies();
+        if (!choice) { showStorageUnavailable(true); return; }
+        panel.hidden = true;
+      });
       actions.append(allow, reject);
     }
     panel.hidden = false;
   }
 
+  function showStorageUnavailable(rejected = false) {
+    const message = shadow.querySelector('.message');
+    const actions = shadow.querySelector('.actions');
+    message.textContent = rejected
+      ? 'Analytics remain off for this visit, but your browser could not save the preference. You can continue using the website.'
+      : 'Your browser could not save this choice, so analytics will stay off. You can continue using the website without analytics.';
+    actions.replaceChildren();
+    const close = document.createElement('button');
+    close.type = 'button'; close.textContent = 'Continue without analytics';
+    close.addEventListener('click', () => { panel.hidden = true; });
+    actions.append(close);
+    panel.hidden = false;
+  }
+
   function revoke() {
     enabled = false;
+    choice = storeChoice('rejected') ? 'rejected' : '';
     if (loaded && typeof window.gtag === 'function') {
       window.gtag('consent', 'update', {
         analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied',
         ad_personalization: 'denied'
       });
-      const names = document.cookie.split(';').map(item => item.trim().split('=')[0])
-        .filter(name => /^_ga(?:_|$)|^_gid$|^_gat(?:_|$)/.test(name));
-      for (const name of names) {
-        document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
-        if (location.hostname.endsWith('.modiholidays.in') || location.hostname === 'modiholidays.in') {
-          document.cookie = `${name}=; Max-Age=0; Path=/; Domain=modiholidays.in; SameSite=Lax; Secure`;
-        }
-      }
     }
-    panel.hidden = true;
+    clearAnalyticsCookies();
+    if (choice && loaded) {
+      // Unload the already-consented Google tag immediately. The next page
+      // reads the saved rejection and does not request or initialize Google.
+      window.location.reload();
+      return;
+    }
+    showPreferences();
+    const message = shadow.querySelector('.message');
+    message.textContent = choice
+      ? 'Analytics are off. Your preference is saved for 180 days.'
+      : 'Analytics are off for this visit, but your browser could not save the preference.';
+    const actions = shadow.querySelector('.actions');
+    actions.replaceChildren();
+    const done = document.createElement('button');
+    done.type = 'button'; done.textContent = 'Continue';
+    done.addEventListener('click', () => { panel.hidden = true; });
+    actions.append(done);
+    panel.hidden = false;
   }
 
   preferencesMarkup();
-  showPreferences();
+  if (choice === 'accepted') {
+    enabled = true;
+    panel.hidden = true;
+    loadTag();
+  } else if (choice === 'rejected') {
+    enabled = false;
+    panel.hidden = true;
+  } else {
+    showPreferences();
+  }
   document.addEventListener('click', event => {
     const preferences = event.target.closest?.('[data-analytics-preferences]');
     if (preferences) { event.preventDefault(); showPreferences(); return; }
