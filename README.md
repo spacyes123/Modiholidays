@@ -51,7 +51,7 @@ Rebuild and validate after every edit. The validator deliberately locks the laun
 
 `assets/image-manifest.json` explicitly maps every package ID to a photograph, source page, author, licence, alt text, search phrase and review status. `assets/photos/` stores WebP versions at up to 1280px and 640px, without enlarging smaller originals. Cards use lazy loading and responsive sizing; itinerary heroes load eagerly. Visitors perform no runtime image search.
 
-[IMAGE-CREDITS.md](IMAGE-CREDITS.md) lists all 140 sources. Photos retain their original CC BY, CC BY-SA, CC0 or public-domain terms; share-alike derivatives retain their respective terms. Visible credits link to the source and licence and disclose resize/cropping. Images illustrate destinations and do not promise a hotel or included activity.
+[IMAGE-CREDITS.md](IMAGE-CREDITS.md) records all 140 package image sources. The public [Photography Credits page](/photography-credits) lists each photograph's identification, photographer or author, source, licence and modification notice. Photos retain their original CC BY, CC BY-SA, CC0 or public-domain terms; share-alike derivatives retain their respective terms. Images illustrate destinations and do not promise a hotel or included activity.
 
 Optional replacement sourcing: `scripts/source-images.cjs` requires Node and `sharp` (`npm install --no-save sharp`, or set `SHARP_PATH` to an existing installation). `assets/image-queries.json` documents destination and itinerary queries. The tool checks metadata and downloads/optimises candidates. **Manually check each new photo against its source and itinerary before publishing.** The current set was source-checked and visually reviewed; this does not warrant third-party upload provenance.
 

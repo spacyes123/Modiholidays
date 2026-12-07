@@ -40,10 +40,11 @@ test('Cloudflare artifact contains all published catalogue pages and approved ho
   assert.match(visibleHomepageText, /The World, Exceptionally Yours\./);
   assert.match(homepage, /assets\/bespoke\/d3ecc59c78c187be\.webp/);
   assert.match(homepage, /#55234B|#F39A24/i);
+  assert.ok(fs.existsSync(path.join(dist, 'photography-credits.html')), 'public photography credits page is missing');
 });
 
 test('artifact contains all unique indexable sitemap URLs with canonical files', () => {
-  const expectedUrls = 149 + (legalApproval.approved ? POLICY_FILES.length : 0);
+  const expectedUrls = 150 + (legalApproval.approved ? POLICY_FILES.length : 0);
   assert.equal(urls.length, expectedUrls);
   assert.equal(new Set(urls).size, expectedUrls);
   for (const value of urls) {
@@ -105,8 +106,8 @@ test('artifact excludes admin/private material and gates all three policies on e
   assert.ok(files.includes('assets/bespoke/d3ecc59c78c187be.webp'), 'approved hero must remain');
   const searchScript = fs.readFileSync(path.join(dist, 'assets/bespoke/prototype.js'), 'utf8');
   const packageRedirect = fs.readFileSync(path.join(dist, 'assets/package-redirect.js'), 'utf8');
-  assert.match(searchScript, /itinerary\.href='\/tours\/'\+p\.slug/);
-  assert.doesNotMatch(searchScript, /itinerary\.href=[^;]*\.html/);
+  assert.match(searchScript, /itinerary\.href=`\/tours\/\$\{p\.slug\}`/);
+  assert.doesNotMatch(searchScript, /(?:itinerary|link)\.href=[^;]*\.html/);
   assert.match(packageRedirect, /location\.replace\('\/tours\/'\s*\+/);
   for (const html of files.filter(name => name.endsWith('.html'))) {
     assert.doesNotMatch(fs.readFileSync(path.join(dist, html), 'utf8'), /(?:src|href)=["'][^"']*assets\/editor\.js/i, `${html} must not request the private editor`);

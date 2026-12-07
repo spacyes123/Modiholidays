@@ -5,6 +5,13 @@
 .card .destination-photo-wrap img{height:235px;border-radius:0}
 .card .photo-credit{margin:0;white-space:normal;font-size:11px;line-height:1.5;min-height:44px;padding:7px 14px;background:#FFF8F0}
 .photo-credit a{text-decoration:underline;text-underline-offset:2px}
+.photography-credits-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.photo-credit-entry{min-width:0;padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.photo-credit-entry h2{margin:0 0 14px;font-size:1.45rem}
+.photo-credit-entry dl{display:grid;grid-template-columns:minmax(105px,.35fr) minmax(0,1fr);gap:8px 14px;margin:0;font-size:.92rem;line-height:1.55}
+.photo-credit-entry dt{font-weight:600;color:var(--plum)}
+.photo-credit-entry dd{min-width:0;margin:0;overflow-wrap:anywhere}
+.photo-credit-entry dd a{color:var(--plum);text-decoration:underline;text-underline-offset:2px}
 .package-detail-layout article>.destination-photo-wrap{margin-bottom:2.5rem}
 .catalogue-grid{margin-top:2rem}
 .card{display:flex;flex-direction:column}
@@ -28,4 +35,10 @@
 @media(min-width:1191px){.header-inner{gap:.7rem}.brand img{width:205px}.nav{gap:.7rem;font-size:.82rem}.nav-dropdown-menu{top:100%;left:0;width:260px}.nav-dropdown-menu a{white-space:normal}.nav-dropdown:last-of-type .nav-dropdown-menu{left:auto;right:0}}
 @media(max-width:1190px){.nav-dropdown>a{flex:1}.nav-dropdown-menu{flex-basis:100%;width:100%;margin-left:0}.nav-dropdown-menu a{white-space:normal}.nav-dropdown.is-expanded .nav-dropdown-menu{display:grid!important}.nav-dropdown{display:flex}.nav .nav-dropdown-menu{max-height:240px}}
 @media(min-width:761px) and (max-width:1050px){.grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}.package-detail-layout{grid-template-columns:minmax(0,1.6fr) minmax(230px,1fr)}}
-@media(max-width:760px){.grid-3{grid-template-columns:minmax(0,1fr)}.card .destination-photo-wrap img{height:230px}.package-aside{order:-1}.domestic-filter-bar input,.domestic-filter-bar select{max-width:100%}.brand img{width:205px}.catalogue-heading h2{font-size:2rem}.hero-content{padding:5rem 0 7rem}.hero .photo-credit{max-width:95%}.package-detail-layout{display:flex;flex-direction:column}.package-detail-layout>article,.package-detail-layout>aside{width:100%}}
+@media(max-width:760px){.grid-3{grid-template-columns:minmax(0,1fr)}.photography-credits-list{grid-template-columns:minmax(0,1fr);gap:12px}.photo-credit-entry{padding:18px}.photo-credit-entry dl{grid-template-columns:minmax(92px,.36fr) minmax(0,1fr);gap:7px 10px}.card .destination-photo-wrap img{height:230px}.package-aside{order:-1}.domestic-filter-bar input,.domestic-filter-bar select{max-width:100%}.brand img{width:205px}.catalogue-heading h2{font-size:2rem}.hero-content{padding:5rem 0 7rem}.package-detail-layout{display:flex;flex-direction:column}.package-detail-layout>article,.package-detail-layout>aside{width:100%}}
+
+/* Persistent WhatsApp access: a single fixed action on public pages; the homepage keeps its three-action mobile bar. */
+.whatsapp-float{position:fixed!important;z-index:80;right:20px;bottom:20px;display:flex;align-items:center;justify-content:center;gap:.55rem;min-height:54px;padding:.8rem 1rem;border:1px solid #F39A24;border-radius:999px;background:#55234B;color:#fff;box-shadow:0 8px 24px rgb(29 16 30 / 22%);font:700 .9rem Manrope,Arial,sans-serif;text-decoration:none}
+.whatsapp-float svg{width:22px;height:22px;flex:0 0 22px;fill:currentColor}
+.whatsapp-float:focus-visible{outline:3px solid #F39A24;outline-offset:4px}
+@media(max-width:760px){body[data-floating-whatsapp="true"]{padding-bottom:calc(76px + env(safe-area-inset-bottom))}.whatsapp-float{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:50px;padding:.75rem 1rem}.whatsapp-float .wa-label{display:inline}}

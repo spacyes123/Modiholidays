@@ -275,7 +275,7 @@ function normalizeStructuredDataUrls(value, routeFiles) {
 function normalizePublicUrls() {
   const files = publicPageFiles();
   const routeFiles = new Set(files);
-  const expectedCount = 149;
+  const expectedCount = 150;
   if (files.length !== expectedCount) {
     throw new Error(`Expected ${expectedCount} indexable public pages before URL normalization; found ${files.length}`);
   }

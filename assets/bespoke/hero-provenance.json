@@ -1,0 +1,15 @@
+{
+  "asset": "assets/bespoke/d3ecc59c78c187be.webp",
+  "sha256": "d3ecc59c78c187be42994e50d40543c50b1fbffd83111b305107d662f27c34cf",
+  "classification": "User-confirmed ChatGPT-generated artwork; not stock photography",
+  "owner_confirmation_date": "2026-11-03",
+  "visual_status": "Original Santorini-style hero explicitly approved and retained",
+  "input_provenance": "Owner confirms text-only generation; no reference photographs uploaded",
+  "input_check": "Completed based on owner attestation; not independently verified from generation conversation",
+  "generation_record_status": "Pending verification: original ChatGPT generation conversation/export not supplied",
+  "third_party_photo_inputs": "None reported by owner; no evidence of uploaded reference photographs in available project records",
+  "source": "Embedded WebP in owner-supplied modi-holidays-bespoke.html, retained byte-for-byte",
+  "terms": "https://openai.com/policies/row-terms-of-use/",
+  "terms_checked": "2026-11-03",
+  "release_status": "Local implementation only; merge and deployment require explicit user approval"
+}

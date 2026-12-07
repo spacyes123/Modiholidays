@@ -35,7 +35,47 @@ def contacts(text):
     text=re.sub(r'<a\b[^>]*\bdata-whatsapp\b[^>]*>',whatsapp_anchor,text)
     return text
 
+WHATSAPP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.52 3.48A11.8 11.8 0 0 0 12.12 0C5.58 0 .25 5.32.25 11.87c0 2.09.55 4.13 1.59 5.92L.15 24l6.36-1.67a11.9 11.9 0 0 0 5.6 1.42h.01c6.55 0 11.88-5.33 11.88-11.88 0-3.17-1.23-6.15-3.48-8.39ZM12.12 21.7a9.8 9.8 0 0 1-4.99-1.37l-.36-.21-3.77.99 1.01-3.67-.24-.38a9.8 9.8 0 1 1 8.35 4.64Zm5.38-7.34c-.29-.15-1.72-.85-1.99-.95-.27-.1-.46-.15-.65.15-.2.29-.75.95-.92 1.14-.2.29-.22.31-.51.16-.29-.15-1.23-.45-2.34-1.44-.86-.77-1.44-1.72-1.61-2.01-.17-.29-.02-.45.13-.6.13-.13.29-.34.44-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.51-.07-.15-.65-1.57-.9-2.15-.24-.57-.48-.49-.65-.5h-.56c-.2 0-.51.07-.78.37-.27.29-1.02 1-1.02 2.43s1.05 2.82 1.2 3.01c.2.2 2.06 3.15 4.99 4.42.7.3 1.25.48 1.68.61.71.23 1.36.2 1.87.12.57-.08 1.72-.7 1.97-1.38.24-.68.17-1.26.1-1.38-.07-.12-.27-.2-.56-.34Z"/></svg>'
+
+def whatsapp_float(path, message=None):
+    if message is None and path.parent.name == 'tours':
+        package = next((p for p in LIVE if p['slug'] == path.stem), None)
+        if package:
+            message = (f"Hello Modi Holidays, I am interested in {package['name']} ({package['id']}) in "
+                       f"{package['destination']}, {package['duration']}. Please help me plan this journey.")
+    message = message or 'Hello Modi Holidays, I would like help planning a holiday.'
+    href = 'https://wa.me/917666018401?' + urlencode({'text': message})
+    return (f'<a class="whatsapp-float" href="{E(href, quote=True)}" data-whatsapp '
+            f'data-message="{E(message, quote=True)}" aria-label="Contact Modi Holidays on WhatsApp">'
+            f'{WHATSAPP_ICON}<span class="wa-label">WhatsApp us</span></a>')
+
+def ensure_photography_credits_link(text):
+    if 'href="/photography-credits"' in text:
+        return text
+    def add_link(match):
+        footer_html = match[0]
+        item = '<li><a href="/photography-credits">Photography Credits</a></li>'
+        list_end = footer_html.rfind('</ul>')
+        if list_end >= 0:
+            return footer_html[:list_end] + item + footer_html[list_end:]
+        return footer_html.replace('</footer>', '<a href="/photography-credits">Photography Credits</a></footer>', 1)
+    return re.sub(r'<footer\b[\s\S]*?</footer>', add_link, text, count=1, flags=re.I)
+
 def write(path, text):
+    # Replace any legacy widget so every generated public route has one working CTA.
+    # Photo attribution is presented on the dedicated credits page, not beside imagery.
+    text = re.sub(r'<(figcaption|p|small)\b(?=[^>]*\bclass="[^"]*(?:photo-credit|image-credit))[^>]*>[\s\S]*?</\1>', '', text, flags=re.I)
+    text = re.sub(r'<details\b(?=[^>]*\bclass="[^"]*photo-credits)[^>]*>[\s\S]*?</details>', '', text, flags=re.I)
+    if path.name != 'admin.html':
+        text = ensure_photography_credits_link(text)
+    private_policy_routes = {'privacy.html', 'terms.html', 'cancellation.html'}
+    if path.name not in ({'admin.html'} | private_policy_routes) and '</body>' in text:
+        existing = re.search(r'<a\b[^>]*class="[^"]*\bwhatsapp-float\b[^"]*"[^>]*>.*?</a>', text, re.S)
+        message_match = re.search(r'\bdata-message="([^"]*)"', existing[0]) if existing else None
+        message = html.unescape(message_match[1]) if message_match else None
+        text = re.sub(r'<a\b[^>]*class="[^"]*\bwhatsapp-float\b[^"]*"[^>]*>.*?</a>', '', text, count=1, flags=re.S)
+        text = text.replace('</body>', whatsapp_float(path, message) + '</body>', 1)
+        text = re.sub(r'<body\b', '<body data-floating-whatsapp="true"', text, count=1)
     path.write_text(contacts(text), encoding='utf-8')
 
 def photo(p, prefix='', hero=False):
@@ -46,13 +86,43 @@ def photo(p, prefix='', hero=False):
             f'src="{prefix}{E(m["image"])}" srcset="{prefix}{E(m["small"])} 640w, {prefix}{E(m["image"])} 1280w" '
             f'sizes="{"(max-width: 760px) 100vw, 850px" if hero else "(max-width: 760px) 100vw, (max-width: 1050px) 50vw, 440px"}" '
             f'width="1280" height="850" alt="{E(m["alt"], quote=True)}" '
-            f'{"fetchpriority=high" if hero else "loading=lazy"} decoding="async">'
-            f'<figcaption class="photo-credit"><a href="{E(m["source"])}" target="_blank" rel="noopener noreferrer">'
-            f'{E(m["author"] or "Wikimedia Commons contributor")} · {E(m["license"])}</a> '
-            f'· <a href="{E(m["licenseUrl"])}">License</a> · Resized / cropped</figcaption></figure>')
+            f'{"fetchpriority=high" if hero else "loading=lazy"} decoding="async"></figure>')
 
-def card(p, prefix=''):
-    return (f'<article class="card" data-category="{E(p["category"])}" data-destination="{E(p["destination"])}" '
+def photography_credits_page():
+    packages = {package['id']: package for package in DATA}
+    entries = []
+    for package_id, image in sorted(PHOTOS.items(), key=lambda item: int(item[0].split('-')[1])):
+        package = packages.get(package_id)
+        title = image.get('alt') or image['source']
+        author = ' '.join((image.get('author') or 'Wikimedia Commons contributor').split())
+        entries.append(
+            f'<article class="photo-credit-entry" id="{E(package_id.lower())}" data-photo-id="{E(package_id)}">'
+            f'<h2>{E(package_id)} · {E(package["name"] if package else image["destination"])}</h2>'
+            f'<dl><dt>Photograph</dt><dd>{E(title)}</dd>'
+            f'<dt>Photographer / author</dt><dd>{E(author)}</dd>'
+            f'<dt>Source</dt><dd><a href="{E(image["source"])}" target="_blank" rel="noopener noreferrer">{E(image["source"])}</a></dd>'
+            f'<dt>Licence</dt><dd><a href="{E(image["licenseUrl"])}" target="_blank" rel="noopener noreferrer">{E(image["license"])}</a></dd>'
+            f'<dt>Changes</dt><dd>{E(image["changes"])}</dd></dl></article>')
+    page = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>Photography Credits | Modi Holidays</title>'
+            '<meta name="description" content="Photograph sources, creator credits, licences and modifications used across Modi Holidays tour pages.">'
+            '<link rel="canonical" href="https://modiholidays.in/photography-credits">'
+            '<link rel="stylesheet" href="assets/styles.css"></head><body><a class="skip-link" href="#main">Skip to content</a>'
+            f'{navigation()}<main id="main"><section class="page-hero"><div class="container">'
+            '<p class="kicker">Image attribution</p><h1>Photography Credits</h1>'
+            '<p>Photograph credits, source identification, applicable licences and modification notices for the images used across our public tour catalogue and discovery pages.</p>'
+            '</div></section><section class="section"><div class="container photography-credits-list">'
+            + ''.join(entries) + '</div></section></main>' + footer()
+            + '<script src="assets/config.js"></script><script src="assets/main.js"></script></body></html>')
+    write(ROOT/'photography-credits.html', metadata(page, 'photography-credits.html'))
+
+def trip_days(p):
+    return int(p["duration"].split()[0])
+
+def card(p, prefix='', *, duration_filter=False):
+    duration_attr = f' data-days="{trip_days(p)}"' if duration_filter else ''
+    return (f'<article class="card" data-category="{E(p["category"])}" data-destination="{E(p["destination"])}"{duration_attr} '
             f'data-search="{E(" ".join([p["name"],p["destination"],p["summary"],*p["route"]]).lower(), quote=True)}">'
             + photo(p,prefix) + f'<div class="card-body"><div class="card-meta">{E(p["category"])} · {E(p["duration"])}</div>'
             f'<h3>{E(p["name"])}</h3><p>{E(" • ".join(p["route"]))}</p><a class="card-link" '
@@ -141,7 +211,7 @@ for path in ROOT.glob('*.html'):
         text=re.sub(r'<figure class="destination-photo-wrap".*?</figure>',refresh_figure,text,flags=re.S)
         hero=PHOTOS.get(SETTINGS['homeHeroPackageId'])
         if hero:
-            replacement=f'<img class="hero-image" src="{E(hero["image"])}" alt="{E(hero["alt"])}" fetchpriority="high" width="1280" height="850"><p class="photo-credit"><a href="{E(hero["source"])}">{E(hero["author"])} · {E(hero["license"])}</a> · Resized / cropped</p>'
+            replacement=f'<img class="hero-image" src="{E(hero["image"])}" alt="{E(hero["alt"])}" fetchpriority="high" width="1280" height="850">'
             text=re.sub(r'<img class="hero-image"[^>]*>(?:<p class="photo-credit">.*?</p>)?',lambda _:replacement,text,flags=re.S)
         mapping={'Domestic holidays':'MH-001','International holidays':'MH-126','Group & pilgrimage tours':'MH-010','Travellers enjoying a scenic outdoor holiday':'MH-003','Travellers spending time together outdoors':'MH-003','Private family groups':'MH-001',"Friends’ group tours":'MH-042',"Friends\' group tours":'MH-042','Group itinerary planning':'MH-008','Kerala':'MH-003','Himachal Pradesh':'MH-002','Singapore':'MH-109'}
         def migrate_image(match):
@@ -150,7 +220,7 @@ for path in ROOT.glob('*.html'):
             if 'hero-image' in tag:
                 m=PHOTOS.get(SETTINGS['homeHeroPackageId'])
                 if not m:return tag
-                return f'<img class="hero-image" src="{E(m["image"])}" alt="{E(m["alt"])}" fetchpriority="high" width="1280" height="850"><p class="photo-credit"><a href="{E(m["source"])}">{E(m["author"])} · {E(m["license"])}</a> · Resized / cropped</p>'
+                return f'<img class="hero-image" src="{E(m["image"])}" alt="{E(m["alt"])}" fetchpriority="high" width="1280" height="850">'
             alt=re.search(r'alt="([^"]*)"',tag)
             id=mapping.get(html.unescape(alt[1]) if alt else '', 'MH-003')
             p=next((p for p in LIVE if p['id']==id),None)
@@ -170,7 +240,10 @@ for path in ROOT.glob('*.html'):
         label={'packages.html':'All holiday packages','domestic-holidays.html':'Domestic holidays & pilgrimages','international-holidays.html':'International holidays','pilgrimage-tours.html':'Pilgrimage journeys'}[path.name]
         options=''.join(f'<option value="{E(c)}">{E(c)}</option>' for c in categories)
         dests=''.join(f'<option>{E(d)}</option>' for d in sorted({p['destination'] for p in packages}))
-        content=f'<main id="main"><section class="page-hero"><div class="container"><div class="breadcrumb"><a href="index.html">Home</a> / {label}</div><p class="kicker">Made for your kind of journey</p><h1>{label}</h1><p>Discover routes worth travelling. Choose a destination, explore a day-by-day itinerary and ask us to tailor the details to you.</p></div></section><section class="section"><div class="container"><div class="catalogue-heading"><h2>Find your next escape</h2><p id="catalogue-count" role="status">Showing {len(packages)} of {len(packages)} tours</p></div><div class="domestic-filter-bar"><label>Search tours<input id="catalogue-search" type="search" placeholder="Destination, package or city"></label><label>Destination<select id="catalogue-destination"><option value="">All destinations</option>{dests}</select></label><label>Tour type<select id="catalogue-category"><option value="">All {"categories" if len(categories)==3 else "tours"}</option>{options}</select></label></div><button class="btn btn-outline-dark" id="catalogue-reset" type="button">Reset filters</button><p id="catalogue-empty" hidden>No matching tours. Try another destination or reset your filters.</p><div class="grid grid-3 catalogue-grid" id="catalogue-list">'+''.join(card(p) for p in packages)+'</div><p class="note mt-2">All itineraries are planning suggestions. Prices, accommodation, activities and availability require a written quotation. No departure is guaranteed.</p></div></section></main>'
+        lengths = ''.join(f'<option value="{n}">{n} Days</option>' for n in sorted({trip_days(p) for p in packages}))
+        if any(trip_days(p) >= 12 for p in packages):
+            lengths += '<option value="12+">12+ Days</option>'
+        content=f'<main id="main"><section class="page-hero"><div class="container"><div class="breadcrumb"><a href="index.html">Home</a> / {label}</div><p class="kicker">Made for your kind of journey</p><h1>{label}</h1><p>Discover routes worth travelling. Choose a destination, explore a day-by-day itinerary and ask us to tailor the details to you.</p></div></section><section class="section"><div class="container"><div class="catalogue-heading"><h2>Find your next escape</h2><p id="catalogue-count" role="status">Showing {len(packages)} of {len(packages)} tours</p></div><div class="domestic-filter-bar"><label>Search tours<input id="catalogue-search" type="search" placeholder="Destination, package or city"></label><label>Destination<select id="catalogue-destination"><option value="">All destinations</option>{dests}</select></label><label>Tour type<select id="catalogue-category"><option value="">All {"categories" if len(categories)==3 else "tours"}</option>{options}</select></label><label>Trip duration<select id="catalogue-days"><option value="">All durations</option>{lengths}</select></label></div><button class="btn btn-outline-dark" id="catalogue-reset" type="button">Reset filters</button><p id="catalogue-empty" hidden>No matching tours. Try another destination or reset your filters.</p><div class="grid grid-3 catalogue-grid" id="catalogue-list">'+''.join(card(p, duration_filter=True) for p in packages)+'</div><p class="note mt-2">All itineraries are planning suggestions. Prices, accommodation, activities and availability require a written quotation. No departure is guaranteed.</p></div></section></main>'
         text=re.sub(r'<main.*?</main>',lambda _:content,text,count=1,flags=re.S)
         text=re.sub(r'<script[^>]*src="assets/catalogue.js"[^>]*></script>','',text)
         text=text.replace('</body>','<script defer src="assets/catalogue.js"></script></body>')
@@ -197,4 +270,5 @@ urls=[p.name for p in ROOT.glob('*.html') if p.name not in ['admin.html','404.ht
 import subprocess, sys
 subprocess.run([sys.executable,str(ROOT/'scripts/apply-public-brand.py')],check=True)
 subprocess.run([sys.executable,str(ROOT/'scripts/render-homepage.py')],check=True)
+photography_credits_page()
 print(f'Built {len(LIVE)} tour pages and four complete static catalogues; source records unchanged.')

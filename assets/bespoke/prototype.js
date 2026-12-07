@@ -9,78 +9,109 @@ function closeEnquiry(){hideDialog();}
 document.addEventListener('keydown',e=>{if(!activeDialog)return;if(e.key==='Escape')hideDialog();if(e.key==='Tab'){const items=[...activeDialog.querySelectorAll('button,a[href],input,select,textarea,summary')].filter(x=>x.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 document.getElementById('enquiry').addEventListener('click',e=>{if(e.target.id==='enquiry')hideDialog();});
 const trip=document.getElementById('tripform');
-function prepareMessage(){const value=id=>document.getElementById(id).value.trim();const message='Hello Modi Holidays, I would like to plan a journey.\nName: '+value('customer-name')+'\nTravellers: '+value('travellers')+'\nEmail: '+(value('email')||'Not provided')+'\nMobile: '+(value('mobile')||'Not provided')+'\nTravel style: '+value('kind')+'\nDestination / package: '+value('where')+'\nDeparture city: '+(value('departure-city')||'Not specified')+'\nPreferred month: '+(value('holiday-month')||'Flexible / not selected')+'\nDates: '+(value('when')||'Not specified')+'\nApproximate budget per person: '+(value('budget')||'Not specified')+'\nSpecial requests: '+(value('details')||'None');const url='https://wa.me/917666018401?text='+encodeURIComponent(message);const link=document.getElementById('send-enquiry');link.href=url;link.textContent='Open WhatsApp if it did not open ↗';link.hidden=false;const copy=document.getElementById('message-copy');copy.value=message;copy.hidden=false;document.getElementById('copy-enquiry').hidden=false;return url;}
-function validateEnquiry(){const email=document.getElementById('email'),mobile=document.getElementById('mobile'),missing=!email.value.trim()&&!mobile.value.trim(),message=missing?'Enter an email or mobile number so Modi Holidays can reply.':'';email.setCustomValidity(message);mobile.setCustomValidity(message);return trip.reportValidity();}
-const intakeConfig=window.MODI_HOLIDAYS_CONFIG||{};let intakeEndpoint='';try{const endpoint=new URL(String(intakeConfig.publicEnquiryEndpoint||''));if(endpoint.protocol==='https:'&&!endpoint.username&&!endpoint.password&&!endpoint.search&&!endpoint.hash&&endpoint.pathname==='/api/public/enquiries')intakeEndpoint=endpoint.href;}catch{}const intakeReady=!!intakeEndpoint&&!!intakeConfig.turnstileSiteKey;
-let popupCaptchaToken='',popupCaptchaWidget,submissionFingerprint='',submissionIdempotencyKey='';
-const crmConsent=document.createElement('input');crmConsent.type='checkbox';crmConsent.name='crmConsent';crmConsent.value='yes';
-const crmConsentLabel=document.createElement('label');crmConsentLabel.className='consent-row';const crmConsentText=document.createElement('span');crmConsentText.textContent='Also save my enquiry securely for Modi Holidays to follow up. This is optional; WhatsApp is separate.';crmConsentLabel.append(crmConsent,crmConsentText);
-const websiteHoney=document.createElement('input');websiteHoney.type='text';websiteHoney.name='website';websiteHoney.autocomplete='off';websiteHoney.tabIndex=-1;websiteHoney.hidden=true;websiteHoney.setAttribute('aria-hidden','true');
-const captchaBox=document.createElement('div');captchaBox.setAttribute('role','group');captchaBox.setAttribute('aria-label','Enquiry verification');
-const submitButton=trip.querySelector('button[type="submit"]');
-if(intakeReady){trip.insertBefore(crmConsentLabel,submitButton);trip.insertBefore(captchaBox,submitButton);trip.append(websiteHoney);crmConsent.addEventListener('change',()=>{submitButton.textContent=crmConsent.checked?'Save enquiry securely':'Continue to WhatsApp';});const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.onload=()=>{if(window.turnstile)popupCaptchaWidget=window.turnstile.render(captchaBox,{sitekey:intakeConfig.turnstileSiteKey,action:'enquiry',callback:token=>{popupCaptchaToken=token;},'expired-callback':()=>{popupCaptchaToken='';}});};script.onerror=()=>{document.getElementById('status').textContent='Enquiry verification could not load. Your details have not been saved; WhatsApp remains available.';};document.head.append(script);}
-trip.addEventListener('submit',async e=>{e.preventDefault();if(!validateEnquiry())return;const url=prepareMessage(),link=document.getElementById('send-enquiry'),status=document.getElementById('status');
-  if(!intakeReady){status.textContent='Opening WhatsApp with your message. Review it there and press Send; nothing has been sent or saved by this website.';let opened=null;try{opened=window.open(url,'_blank');if(opened)opened.opener=null;}catch{}if(!opened)status.textContent='Your message is ready, but the browser did not open WhatsApp. Use the link below or copy the message; nothing has been sent or saved by this website.';link.focus();return;}
-  link.textContent='Continue to WhatsApp ↗';
-  if(!crmConsent.checked){status.textContent='No CRM save was requested. Your WhatsApp message is ready; nothing has been saved on this website.';link.focus();return;}
-  if(!document.getElementById('mobile').value.trim()){status.textContent='A mobile number is needed to save this enquiry in the CRM. Add one, or continue to WhatsApp without saving.';link.focus();return;}
-  if(!popupCaptchaToken){status.textContent='Complete the enquiry verification to save it securely. Nothing has been saved; WhatsApp is available below.';link.focus();return;}
-  const v=id=>document.getElementById(id).value.trim(),payload={name:v('customer-name'),phone:v('mobile'),email:v('email'),destination:v('where'),departureCity:'',travelDates:v('when'),adults:v('travellers'),children:'0',budget:'',preferences:`Travel style: ${v('kind')}\n${v('details')}`,website:websiteHoney.value};
-  const fingerprint=JSON.stringify(payload);if(fingerprint!==submissionFingerprint){submissionFingerprint=fingerprint;submissionIdempotencyKey=crypto.randomUUID();}
-  submitButton.disabled=true;status.textContent='Saving your enquiry securely…';
-  try{const response=await fetch(intakeEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,idempotencyKey:submissionIdempotencyKey,captchaToken:popupCaptchaToken}),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok||result.ok!==true||! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result.enquiryId||''))throw Error('Save not confirmed');status.textContent='Your enquiry was saved for the Modi Holidays team. WhatsApp is optional; no booking is confirmed.';link.textContent='Continue to WhatsApp (optional) ↗';}
-  catch{status.textContent='We could not confirm that your enquiry was saved. Nothing is confirmed as saved. You can retry or continue with WhatsApp below.';link.textContent='Continue to WhatsApp ↗';}
-  finally{submitButton.disabled=false;popupCaptchaToken='';if(window.turnstile&&popupCaptchaWidget!==undefined)window.turnstile.reset(popupCaptchaWidget);}
-  link.focus();
-});
-trip.addEventListener('input',()=>{const email=document.getElementById('email'),mobile=document.getElementById('mobile'),message=!email.value.trim()&&!mobile.value.trim()?'Enter an email or mobile number so Modi Holidays can reply.':'';email.setCustomValidity(message);mobile.setCustomValidity(message);if(!document.getElementById('message-copy').hidden)prepareMessage();});
+function configuredWhatsAppNumber(){const configured=String(window.MODI_HOLIDAYS_CONFIG?.whatsappNumber||'');return /^[1-9]\d{9,14}$/.test(configured)?configured:'917666018401';}
+function whatsAppUrl(message){return 'https://wa.me/'+configuredWhatsAppNumber()+'?text='+encodeURIComponent(message);}
+function prepareMessage(){
+  const value=id=>document.getElementById(id)?.value.trim()||'';
+  const message=['Hello Modi Holidays, I would like to plan a journey.','Name: '+value('customer-name'),'Travellers: '+value('travellers'),'Email: '+(value('email')||'Not provided'),'Mobile: '+(value('mobile')||'Not provided'),'Travel style: '+value('kind'),'Destination / package: '+value('where'),'Departure city: '+(value('departure-city')||'Not specified'),'Preferred travel month: '+(value('holiday-month')||value('when')||'Flexible / not selected'),'Dates: '+(value('when')||'Not specified'),'Approximate budget per person: '+(value('budget')||'Not specified'),'Notes: '+(value('details')||'None')].join('\n');
+  const url=whatsAppUrl(message);
+  const link=document.getElementById('send-enquiry');link.href=url;link.hidden=false;
+  const copy=document.getElementById('message-copy');copy.value=message;copy.hidden=false;
+  document.getElementById('copy-enquiry').hidden=false;return url;
+}
+function validateEnquiry(){
+  const email=document.getElementById('email'),mobile=document.getElementById('mobile');
+  const message=!email.value.trim()&&!mobile.value.trim()?'Enter an email or mobile number so Modi Holidays can reply.':'';
+  email.setCustomValidity(message);mobile.setCustomValidity(message);
+  return trip.reportValidity();
+}
+trip.addEventListener('submit',e=>{e.preventDefault();if(!validateEnquiry())return;const url=prepareMessage();document.getElementById('status').textContent='Review your message in WhatsApp and press Send. If it did not open, use the link or copy the message below. Nothing has been saved on this website.';window.location.assign(url);});trip.addEventListener('input',()=>{if(!document.getElementById('message-copy').hidden)prepareMessage();});
 document.getElementById('copy-enquiry').addEventListener('click',async()=>{if(!validateEnquiry())return;prepareMessage();try{await navigator.clipboard.writeText(document.getElementById('message-copy').value);document.getElementById('status').textContent='Message copied. Paste it into WhatsApp when ready.';}catch{document.getElementById('message-copy').focus();document.getElementById('message-copy').select();document.getElementById('status').textContent='Please copy the selected message manually.';}});
-function manageMobileContact(){const mobileContact=document.querySelector?.('.mobile-contact'),floatingWhatsApp=document.querySelector?.('.floating-whatsapp'),holidaySearch=document.getElementById('holiday-search');if(holidaySearch&&'IntersectionObserver'in window){new IntersectionObserver(entries=>{const inSearch=entries.some(entry=>entry.isIntersecting);if(mobileContact){mobileContact.classList.toggle('is-obscured',inSearch);mobileContact.toggleAttribute('inert',inSearch);mobileContact.setAttribute('aria-hidden',String(inSearch));}if(floatingWhatsApp){floatingWhatsApp.classList.toggle('is-obscured',inSearch);floatingWhatsApp.toggleAttribute('inert',inSearch);floatingWhatsApp.setAttribute('aria-hidden',String(inSearch));}},{threshold:0}).observe(holidaySearch);}}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',manageMobileContact,{once:true});else manageMobileContact();
 const catalogue=JSON.parse(document.getElementById('catalogue-data').textContent);
-const search=document.getElementById('catalogue-search');
-function durationNights(packageRow){const match=String(packageRow.duration||'').match(/\/\s*(\d+)\s*Nights?/i);return match?Number(match[1]):null;}
-function matchesType(packageRow,category){return !category||packageRow.category===category||(category==='Domestic'&&packageRow.category==='Pilgrimage');}
-function makeWhatsAppIcon(){const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');icon.setAttribute('stroke-linecap','round');icon.setAttribute('stroke-linejoin','round');icon.setAttribute('aria-hidden','true');const bubble=document.createElementNS(ns,'path');bubble.setAttribute('d','M20.5 11.5a8.8 8.8 0 0 1-12.7 7.8L3 21l1.7-4.6A8.8 8.8 0 1 1 20.5 11.5Z');const handset=document.createElementNS(ns,'path');handset.setAttribute('d','M8.3 7.5c.2-.5.5-.5.8-.5h.6c.2 0 .4.1.5.4l.8 1.9c.1.2.1.4-.1.6l-.6.7c-.2.2-.2.4-.1.6.4.8 1.4 1.8 2.2 2.2.2.1.4.1.6-.1l.8-.9c.2-.2.4-.2.7-.1l1.8.9c.3.2.4.3.4.5 0 .4-.2 1.2-.7 1.6-.5.5-1.3.7-2 .5-1.1-.3-2.4-.9-3.8-2.2-1.2-1.1-2-2.5-2.2-3.4-.3-.9 0-1.8.3-2.2Z');icon.append(bubble,handset);return icon;}
-function makeCustomEnquiry(destination,category,month,nights){const message=['Hello Modi Holidays, please help customise a holiday itinerary.','Destination: '+(destination||'Flexible'),'Holiday type: '+(category||'Flexible'), 'Preferred travel month: '+(month||'Flexible / not selected'), 'Preferred duration: '+(nights?nights+' nights':'Flexible'),'I understand dates, availability and arrangements need to be confirmed in writing.'].join('\n');const link=document.createElement('a');link.className='btn btn-dark custom-itinerary-link';link.href='https://wa.me/917666018401?text='+encodeURIComponent(message);link.append(makeWhatsAppIcon(),document.createTextNode('Customise My Trip on WhatsApp'));return link;}
-search.addEventListener('submit',e=>{
- e.preventDefault();
- const destination=document.getElementById('holiday-destination').value;
- const category=document.getElementById('holiday-category').value;
- const nights=document.getElementById('holiday-duration').value;
- const month=document.getElementById('holiday-month').value;
- const exact=catalogue.filter(p=>(!destination||p.destination===destination)&&matchesType(p,category)&&(!nights||durationNights(p)===Number(nights)));
- const alternatives=exact.length?[]:catalogue.filter(p=>(!destination||p.destination===destination)&&matchesType(p,category));
- const results=exact.length?exact:alternatives;
- const box=document.getElementById('search-results');
- const region=document.getElementById('search-results-region');
- const custom=document.getElementById('search-custom-enquiry');
- const alternativesHeading=document.getElementById('search-alternatives-heading');
- box.replaceChildren();custom.replaceChildren();custom.hidden=true;alternativesHeading.hidden=true;region.hidden=false;box.className=results.length===1?'has-single-result':results.length===2?'has-two-results':'';
- const status=document.getElementById('search-status');
- const monthNote=month?' Travel month preference: '+month+'; departure availability is not published.':'';
- if(exact.length)status.textContent=exact.length+' matching '+(exact.length===1?'holiday':'holidays')+'. Duration means nights. Itineraries are suggestions; dates and availability are confirmed in writing.'+monthNote;
- else status.textContent='';
- for(const p of results){
-  const card=document.createElement('article');card.className='search-result';
-  const image=document.createElement('img');image.className='search-result-image';image.src=p.image;image.alt=p.destination+' · '+p.name;image.loading='lazy';image.decoding='async';
+const searchForm=document.getElementById('catalogue-search');
+const resultsBox=document.getElementById('search-results');
+const searchStatus=document.getElementById('search-status');
+const searchHelp=document.getElementById('search-whatsapp-help');
+const durationOf=p=>Number(p.durationDays)||parseInt(p.duration,10)||0;
+const matchesCategory=(p,category)=>!category||p.category===category||(category==='Domestic'&&p.category==='Pilgrimage');
+const matchesDuration=(p,selection)=>!selection||(selection==='12+'?durationOf(p)>=12:durationOf(p)===Number(selection));
+const compareNearDuration=(a,b,target)=>Math.abs(durationOf(a)-target)-Math.abs(durationOf(b)-target)||a.id.localeCompare(b.id);
+function createSearchCard(p,badge='',reason=''){
+  const card=document.createElement('article');card.className='search-result';card.dataset.packageId=p.id;
+  const figure=document.createElement('figure');figure.className='search-result-photo';
+  const image=document.createElement('img');image.src=p.image;image.alt=p.imageAlt||`${p.destination} — ${p.name}`;image.loading='lazy';image.decoding='async';image.width=1280;image.height=720;figure.append(image);
   const body=document.createElement('div');body.className='search-result-body';
-  const location=document.createElement('p');location.className='result-destination';location.textContent=p.destination;
+  if(badge){const match=document.createElement('span');match.className='search-result-badge';match.textContent=badge;body.append(match);}
   const heading=document.createElement('h3');heading.textContent=p.name;
-  const duration=document.createElement('p');duration.className='result-duration';duration.textContent=p.duration;
-  const actions=document.createElement('div');actions.className='search-result-actions';
-  const itinerary=document.createElement('a');itinerary.className='btn btn-outline-dark';itinerary.href='/tours/'+p.slug;itinerary.textContent='View itinerary';
-  const enquiry=document.createElement('a');enquiry.className='btn btn-dark';
-  const enquiryMessage=['Hello Modi Holidays, I am interested in '+p.name+' ('+p.id+').','Destination: '+p.destination,'Duration: '+p.duration,'Preferred travel month: '+(month||'Flexible / not selected'),'Please share the itinerary and confirm dates, arrangements and availability in writing.'].join('\n');
-  enquiry.href='https://wa.me/917666018401?text='+encodeURIComponent(enquiryMessage);enquiry.textContent='Enquire on WhatsApp ↗';enquiry.setAttribute('aria-label','Enquire about '+p.name+' on WhatsApp');
-  actions.append(itinerary,enquiry);body.append(location,heading,duration,actions);card.append(image,body);box.append(card);
- }
- if(!exact.length){
-  const content=document.createElement('div');content.className='search-custom-enquiry-content';
-  const heading=document.createElement('h3');heading.textContent='No exact match found for your search.';
-  const prompt=document.createElement('p');prompt.className='custom-enquiry-copy';prompt.textContent='We can customise a holiday itinerary based on your destination, travel dates, duration and preferences.';
-  content.append(heading,prompt);custom.append(content,makeCustomEnquiry(destination,category,month,nights));custom.hidden=false;
-  alternativesHeading.hidden=alternatives.length===0;
- }
+  const meta=document.createElement('p');meta.className='search-result-meta';meta.textContent=`${p.destination} · ${p.duration}`;
+  const itinerary=document.createElement('a');itinerary.href=`/tours/${p.slug}`;itinerary.textContent='View Itinerary ↗';itinerary.className='search-result-link';
+  body.append(heading,meta);if(reason){const difference=document.createElement('p');difference.className='search-result-difference';difference.textContent=reason;body.append(difference);}body.append(itinerary);card.append(figure,body);return card;
+}
+function customMessage(destination,category,days){return [
+  'Hello Modi Holidays, I would like help with a customised holiday itinerary.',
+  `Holiday type: ${category||'Flexible'}`,
+  `Requested duration: ${days?(days==='12+'?'12+ days':`${days} days`):'Flexible'}`,
+  `Requested destination: ${destination||'Flexible'}`,
+  'Please suggest an itinerary based on these preferences.'
+].join('\n');}
+function addWhatsAppAction(box,message){
+  const action=document.createElement('a');action.className='btn btn-dark search-custom-cta';action.href=whatsAppUrl(message);action.dataset.message=message;action.setAttribute('aria-label','Ask Modi Holidays to customise this trip on WhatsApp');
+  action.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.52 3.48A11.8 11.8 0 0 0 12.12 0C5.58 0 .25 5.32.25 11.87c0 2.09.55 4.13 1.59 5.92L.15 24l6.36-1.67a11.9 11.9 0 0 0 5.6 1.42h.01c6.55 0 11.88-5.33 11.88-11.88 0-3.17-1.23-6.15-3.48-8.39ZM12.12 21.7a9.8 9.8 0 0 1-4.99-1.37l-.36-.21-3.77.99 1.01-3.67-.24-.38a9.8 9.8 0 1 1 8.35 4.64Zm5.38-7.34c-.29-.15-1.72-.85-1.99-.95-.27-.1-.46-.15-.65.15-.2.29-.75.95-.92 1.14-.2.29-.22.31-.51.16-.29-.15-1.23-.45-2.34-1.44-.86-.77-1.44-1.72-1.61-2.01-.17-.29-.02-.45.13-.6.13-.13.29-.34.44-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.51-.07-.15-.65-1.57-.9-2.15-.24-.57-.48-.49-.65-.5h-.56c-.2 0-.51.07-.78.37-.27.29-1.02 1-1.02 2.43s1.05 2.82 1.2 3.01c.2.2 2.06 3.15 4.99 4.42.7.3 1.25.48 1.68.61.71.23 1.36.2 1.87.12.57-.08 1.72-.7 1.97-1.38.24-.68.17-1.26.1-1.38-.07-.12-.27-.2-.56-.34Z"/></svg><span>Request a Custom Itinerary</span>';
+  box.append(action);
+}
+function alternativesFor(destination,category,days){
+  const picked=[];const used=new Set();
+  const add=(p,label,reason)=>{if(picked.length<3&&!used.has(p.id)){used.add(p.id);picked.push({package:p,label:picked.length?label:'Closest match',reason});}};
+  const candidates=catalogue.filter(p=>matchesCategory(p,category));
+  if(destination){
+    candidates.filter(p=>p.destination===destination&&!matchesDuration(p,days))
+      .sort((a,b)=>compareNearDuration(a,b,days==='12+'?12:Number(days)||durationOf(a)))
+      .forEach(p=>add(p,'Same destination, different duration',`Same destination; this itinerary has a different duration (${p.duration}).`));
+  }
+  if(category&&days){
+    candidates.filter(p=>p.destination!==destination&&matchesDuration(p,days))
+      .sort((a,b)=>a.id.localeCompare(b.id))
+      .forEach(p=>add(p,'Same duration, different destination',`Same holiday type and selected duration; this itinerary is in ${p.destination}.`));
+  }
+  if(category&&days){
+    const target=days==='12+'?12:Number(days);
+    candidates.filter(p=>p.destination!==destination&&!matchesDuration(p,days)&&Math.abs(durationOf(p)-target)<=2)
+      .sort((a,b)=>compareNearDuration(a,b,target))
+      .forEach(p=>add(p,'Alternative holiday option',`Same holiday type; different destination and duration (${p.duration}).`));
+  }
+  return picked;
+}
+searchForm.addEventListener('submit',e=>{
+  e.preventDefault();const destination=document.getElementById('holiday-destination').value;const category=document.getElementById('holiday-category').value;const days=document.getElementById('holiday-duration').value;
+  const exact=catalogue.filter(p=>(!destination||p.destination===destination)&&matchesCategory(p,category)&&matchesDuration(p,days));
+  resultsBox.replaceChildren();resultsBox.classList.remove('has-alternatives','has-search-results');
+  if(exact.length){if(searchHelp)searchHelp.hidden=false;searchStatus.textContent=`${exact.length} matching holidays. Select a journey to view its full itinerary.`;exact.forEach(p=>resultsBox.append(createSearchCard(p)));return;}
+  searchStatus.textContent='No exact match. Review catalogue alternatives or ask us to plan a custom holiday.';
+  const alternatives=alternativesFor(destination,category,days);
+  resultsBox.classList.add('has-search-results');
+  if(alternatives.length){
+    const heading=document.createElement('h3');heading.className='search-results-heading';heading.textContent='Other holidays you may like';
+    const note=document.createElement('p');note.className='search-alternatives-note';note.textContent='These catalogue itineraries do not meet all of your selected filters. Travel dates and arrangements are confirmed only in a personalised quotation.';
+    resultsBox.classList.add('has-alternatives');resultsBox.append(heading,note);
+    alternatives.forEach(item=>resultsBox.append(createSearchCard(item.package,item.label,item.reason)));
+  }else{
+    const empty=document.createElement('p');empty.className='search-no-alternatives';empty.textContent='Let us plan a custom holiday for you.';resultsBox.append(empty);
+  }
+  if(searchHelp)searchHelp.hidden=true;
+  addWhatsAppAction(resultsBox,customMessage(destination,category,days));
 });
-document.getElementById('holiday-reset').addEventListener('click',()=>{for(const id of ['holiday-destination','holiday-category','holiday-month','holiday-duration'])document.getElementById(id).value='';document.getElementById('search-results').replaceChildren();document.getElementById('search-custom-enquiry').replaceChildren();document.getElementById('search-custom-enquiry').hidden=true;document.getElementById('search-alternatives-heading').hidden=true;document.getElementById('search-results-region').hidden=true;document.getElementById('search-status').textContent='Filters cleared. Choose preferences to explore the catalogue.';document.getElementById('holiday-destination').focus();});
+const destinationField=document.getElementById('holiday-destination');
+const categoryField=document.getElementById('holiday-category');
+const durationField=document.getElementById('holiday-duration');
+function updateSearchHelp(){if(searchHelp){searchHelp.href=whatsAppUrl(customMessage(destinationField.value,categoryField.value,durationField.value));searchHelp.hidden=false;}}
+[destinationField,categoryField,durationField].forEach(field=>field.addEventListener('change',()=>{updateSearchHelp();resultsBox.replaceChildren();resultsBox.classList.remove('has-alternatives','has-search-results');searchStatus.textContent='';}));
+updateSearchHelp();
+document.getElementById('catalogue-reset')?.addEventListener('click',()=>{searchForm.reset();resultsBox.replaceChildren();resultsBox.classList.remove('has-alternatives','has-search-results');searchStatus.textContent='';searchHelp.hidden=false;updateSearchHelp();destinationField.focus();});
+for(const action of document.querySelectorAll('[data-home-whatsapp]')){const message=action.dataset.message||'Hello Modi Holidays, please help me plan a holiday.';action.href=whatsAppUrl(message);}
+const homeFloat=document.querySelector('.home-whatsapp-float');
+const searchPanel=document.getElementById('holiday-search');
+if(homeFloat&&searchPanel&&'IntersectionObserver' in window){new IntersectionObserver(([entry])=>homeFloat.classList.toggle('is-obscured',entry.isIntersecting),{threshold:0.01}).observe(searchPanel);}
+
+// The full enquiry form collects contact details and verifies CAPTCHA before CRM intake.
+const crmLink=document.getElementById('crm-enquiry-link');
+if(crmLink && window.MODI_HOLIDAYS_CONFIG?.publicEnquiryEndpoint==='/api/public/enquiries' && window.MODI_HOLIDAYS_CONFIG?.turnstileSiteKey){crmLink.hidden=false;crmLink.addEventListener('click',()=>{const destination=document.getElementById('where').value.trim();crmLink.href='plan-my-holiday.html'+(destination?'?destination='+encodeURIComponent(destination):'');});}

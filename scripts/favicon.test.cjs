@@ -20,7 +20,7 @@ function pageFile(route) {
 }
 
 test('all public pages in the release sitemap reference the new theme-aware favicon set', () => {
-  const expectedPages = 149 + (legalApproval.approved ? POLICY_FILES.length : 0);
+  const expectedPages = 150 + (legalApproval.approved ? POLICY_FILES.length : 0);
   assert.equal(routes.length, expectedPages);
   assert.equal(new Set(routes).size, expectedPages);
 
