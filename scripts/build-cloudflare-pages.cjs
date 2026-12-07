@@ -67,6 +67,57 @@ function photographyCreditsLink(html) {
   });
 }
 
+function analyticsPreferencesLink(html) {
+  if (/data-analytics-preferences/.test(html)) return html;
+  const item = '<li><a href="#privacy-choices" data-analytics-preferences>Privacy choices</a></li>';
+  return html.replace(/<footer\b[\s\S]*?<\/footer>/i, footer => {
+    const lastListEnd = footer.lastIndexOf('</ul>');
+    if (lastListEnd >= 0) return footer.slice(0, lastListEnd) + item + footer.slice(lastListEnd);
+    return footer.replace('</footer>', '<p><a href="#privacy-choices" data-analytics-preferences>Privacy choices</a></p></footer>');
+  });
+}
+
+function escapeAttribute(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function addAnalyticsTag(html, pageUrl, packageBySlug) {
+  if (/googletagmanager\.com\/gtag\/js|google-analytics\.com|\bG-[A-Z0-9]{6,}\b|\bGTM-[A-Z0-9]{6,}\b/i.test(html)) {
+    throw new Error(`Existing Google tag/configuration found; refusing to add another: ${pageUrl}`);
+  }
+  const parsed = new URL(pageUrl);
+  const tourMatch = parsed.pathname.match(/^\/tours\/([^/]+)$/);
+  const tour = tourMatch ? packageBySlug.get(tourMatch[1]) : null;
+  const attrs = tour
+    ? ` data-page-type="tour" data-tour-id="${escapeAttribute(tour.id)}" data-destination="${escapeAttribute(tour.destination)}" data-tour-category="${escapeAttribute(tour.category)}" data-tour-duration="${escapeAttribute(tour.duration)}"`
+    : '';
+  const tag = `<script defer src="/assets/ga4-consent.js" data-measurement-id="G-ZVD0HEJK06"${attrs}></script>`;
+  const result = html.replace(/<\/head>/i, `${tag}</head>`);
+  if (result === html) throw new Error(`Cannot install GA4 tag without a closing head: ${pageUrl}`);
+  const withPreferences = analyticsPreferencesLink(result);
+  if (!withPreferences.includes('data-analytics-preferences')) {
+    throw new Error(`Indexable page has no footer for the analytics preferences control: ${pageUrl}`);
+  }
+  return withPreferences;
+}
+
+function addAnalyticsToSitemapPages(output, sitemap, packages) {
+  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+  const packageBySlug = new Map(packages.filter(pkg => pkg.published !== false).map(pkg => [pkg.slug, pkg]));
+  for (const url of urls) {
+    const parsed = new URL(url);
+    const relative = parsed.pathname === '/' ? 'index.html' : `${decodeURIComponent(parsed.pathname.slice(1)).replace(/\/$/, '')}.html`;
+    const file = path.join(output, relative);
+    if (!fs.existsSync(file)) throw new Error(`Indexable sitemap page missing before analytics install: ${url}`);
+    const html = fs.readFileSync(file, 'utf8');
+    if (/\bnoindex\b/i.test(html.match(/<meta\s+name=["']robots["'][^>]*>/i)?.[0] || '')) {
+      throw new Error(`Refusing to install analytics on a noindex page: ${url}`);
+    }
+    fs.writeFileSync(file, addAnalyticsTag(html, url, packageBySlug), 'utf8');
+  }
+  return urls.length;
+}
+
 function copyPublicTree(source, destination, includePolicyLinks) {
   fs.mkdirSync(destination, { recursive: true });
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
@@ -136,6 +187,7 @@ function assemble(outputArgument, options = {}) {
   }
 
   const packages = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/packages.json'), 'utf8'));
+  const indexableHtmlPages = addAnalyticsToSitemapPages(output, fs.readFileSync(path.join(output, 'sitemap.xml'), 'utf8'), packages);
   const expectedTours = packages.filter(pkg => pkg.published !== false);
   const builtTours = htmlFiles(path.join(output, 'tours'));
   if (builtTours.length !== expectedTours.length) throw new Error(`Expected ${expectedTours.length} tour pages; found ${builtTours.length}`);
@@ -192,7 +244,15 @@ function assemble(outputArgument, options = {}) {
     }
   }
 
-  return { output, tourPages: builtTours.length, sitemapUrls: urls.length, files: allFiles.length, legalPolicies: includePolicies ? POLICY_FILES.length : 0, approvalStatus: approval.approved ? 'owner_approved' : 'pending_owner_approval', mode };
+  for (const url of urls) {
+    const parsed = new URL(url);
+    const relative = parsed.pathname === '/' ? 'index.html' : `${decodeURIComponent(parsed.pathname.slice(1)).replace(/\/$/, '')}.html`;
+    const html = fs.readFileSync(path.join(output, relative), 'utf8');
+    const tagCount = [...html.matchAll(/<script\b[^>]*src=["']\/assets\/ga4-consent\.js["'][^>]*><\/script>/gi)].length;
+    if (tagCount !== 1) throw new Error(`Expected exactly one GA4 bootstrap on ${url}; found ${tagCount}`);
+  }
+
+  return { output, tourPages: builtTours.length, sitemapUrls: urls.length, indexableHtmlPages, files: allFiles.length, legalPolicies: includePolicies ? POLICY_FILES.length : 0, approvalStatus: approval.approved ? 'owner_approved' : 'pending_owner_approval', mode };
 }
 
 function approvedPolicyPagesFromStaging(root) {
@@ -215,4 +275,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { assemble, policyLinks, approvedPolicyPagesFromStaging, placePolicyPages };
+module.exports = { assemble, policyLinks, approvedPolicyPagesFromStaging, placePolicyPages, addAnalyticsTag, addAnalyticsToSitemapPages };
