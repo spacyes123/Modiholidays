@@ -59,19 +59,23 @@ body{font-family:Manrope,Arial,sans-serif}.serif,h1,h2,h3,.proof strong,.dialog 
 .search-reset{min-height:46px;padding:10px 18px;border:1px solid var(--wine);border-radius:4px;background:transparent;color:var(--wine);font:700 14px Manrope,sans-serif}
 .search-reset:hover{background:#3717220c}
 #search-results.has-alternatives{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+#search-results.has-search-results{display:grid;width:100%;max-width:990px;margin:16px auto 0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:16px}
 #search-results .search-results-heading,#search-results .search-alternatives-note,#search-results .search-custom-cta,#search-results .search-no-alternatives{grid-column:1/-1}
 #search-results .search-results-heading{margin:4px 0 0;font-size:clamp(28px,3vw,38px);color:var(--wine)}
 #search-results .search-alternatives-note{margin:0 0 2px;max-width:76ch;font-size:14px;line-height:1.65;color:var(--muted)}
-.search-result{min-width:0;overflow:hidden;border:1px solid #cbb18b66;border-radius:12px;background:var(--paper);box-shadow:0 8px 24px #3717220d}
+.search-result{display:flex;flex-direction:column;min-width:0;height:100%;padding:0;overflow:hidden;border:1px solid #cbb18b66;border-radius:12px;background:var(--paper);box-shadow:0 8px 24px #3717220d}
 .search-result-photo{margin:0}
-.search-result-photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--cream)}
+.search-result-photo img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--cream)}
 .search-result-photo figcaption{padding:6px 12px 0;font-size:10px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 .search-result-photo figcaption a{color:var(--wine);text-decoration:underline}
-.search-result-body{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:16px;height:calc(100% - 20px)}
-.search-result-meta{margin:0;font-size:12px;line-height:1.4;color:var(--wine)}
+.search-result-body{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:9px;padding:16px;min-width:0}
+.search-result-badge{display:inline-flex;align-items:center;min-height:25px;padding:4px 9px;border-radius:999px;background:#f2e8d8;color:var(--wine);font:700 10px/1.35 Manrope,sans-serif;letter-spacing:.02em}
 .search-result h3{font-size:26px;line-height:1.05;margin:0;color:var(--wine)}
+.search-result-meta{margin:0;font-size:12px;line-height:1.4;color:var(--wine)}
 .search-result-difference{margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
 .search-result-link{display:inline-flex;align-items:center;min-height:44px;margin-top:auto;color:var(--wine);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.search-help{margin:12px 0 0;font-size:13px;line-height:1.5}
+.search-help a{display:inline-flex;align-items:center;min-height:44px;color:var(--wine);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #search-results .search-custom-cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;justify-self:start;min-height:52px;padding:13px 20px;background:#55234B;color:#fff;border:1px solid #55234B;border-radius:5px;font:700 14px Manrope,sans-serif;text-align:center}
 #search-results .search-custom-cta svg{width:21px;height:21px;flex:0 0 21px;fill:currentColor}
 #search-results .search-no-alternatives{margin:0;font-weight:700;color:var(--wine)}
@@ -79,4 +83,5 @@ body{font-family:Manrope,Arial,sans-serif}.serif,h1,h2,h3,.proof strong,.dialog 
 .whatsapp-float svg{width:22px;height:22px;flex:0 0 22px;fill:currentColor}
 .whatsapp-float:focus-visible,#search-results .search-custom-cta:focus-visible,.search-reset:focus-visible{outline:3px solid #8c5a60;outline-offset:4px}
 .home-whatsapp-float.is-obscured{visibility:hidden;pointer-events:none}
-@media(max-width:700px){.home-whatsapp-float{display:none!important}#search-results.has-alternatives{grid-template-columns:minmax(0,1fr)}.search-actions{gap:10px}.search-actions button{width:100%}#search-results .search-custom-cta{width:100%;justify-self:stretch}}
+@media(min-width:701px) and (max-width:1000px){#search-results.has-search-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.home-whatsapp-float{display:none!important}.search-help{display:none}#search-results.has-alternatives,#search-results.has-search-results{grid-template-columns:minmax(0,1fr)}.search-actions{gap:10px}.search-actions button{width:100%}#search-results .search-custom-cta{width:100%;justify-self:stretch}}

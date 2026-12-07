@@ -141,7 +141,7 @@ def duration_section():
                       f'<div class="discovery-grid duration-results">{initial}</div>{reveal}</div>')
     return f'''<section class="section discovery" id="holiday-duration-discovery" aria-labelledby="duration-heading">
     <h2 id="duration-heading">Your Next Holiday Starts Here</h2>
-    <p class="sub">Choose how long you want to travel. We'll help you discover the perfect holiday.</p>
+    <p class="sub">Featured discovery focuses on journeys of 5 days and longer. For 4-day trips and other actual package durations, use the full-catalogue search above.</p>
     <fieldset class="discovery-tabs"><legend class="discovery-sr">Trip duration in days</legend>{''.join(tabs)}</fieldset>
     <p id="duration-status" class="discovery-sr" role="status"></p>
     {''.join(panels)}

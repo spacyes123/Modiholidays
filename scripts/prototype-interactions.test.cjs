@@ -32,7 +32,7 @@ class Node {
 }
 
 function setupDesktop({valid=true,catalogue=rows}={}){
-  const ids=['year','enquiry','tripform','customer-name','travellers','email','mobile','departure-city','budget','consent','kind','where','when','details','holiday-month','send-enquiry','message-copy','copy-enquiry','status','catalogue-search','holiday-destination','holiday-category','holiday-duration','catalogue-reset','search-results','search-status','catalogue-data'];
+  const ids=['year','enquiry','tripform','customer-name','travellers','email','mobile','departure-city','budget','consent','kind','where','when','details','holiday-month','send-enquiry','message-copy','copy-enquiry','status','catalogue-search','holiday-destination','holiday-category','holiday-duration','catalogue-reset','search-results','search-status','search-whatsapp-help','catalogue-data'];
   const els=Object.fromEntries(ids.map(id=>[id,new Node(id)]));
   els['catalogue-data'].textContent=JSON.stringify(catalogue.map(p=>({ ...p,
     image:'/'+photos[p.id].small.replace(/^\//,''),imageAlt:photos[p.id].alt,imageSource:photos[p.id].source,
@@ -60,11 +60,26 @@ test('Desktop search filters the real catalogue by destination, type and selecte
   assert.ok(expected.length>0);
   const first=app.els['search-results'].children[0];
   assert.equal(first.className,'search-result');
-  assert.equal(first.children[1].children[1].textContent,expected[0].name);
+  assert.equal(first.children[1].children[0].textContent,expected[0].name);
   assert.equal(first.children[1].children.at(-1).href,`/tours/${expected[0].slug}`);
   assert.equal(first.children[0].children[0].src,'/'+photos[expected[0].id].small);
   assert.equal(first.children[0].children[0].alt,photos[expected[0].id].alt);
   assert.match(app.els['search-status'].textContent,/matching holidays/);
+});
+
+test('General search retains real 4-, 5-, 7-, 10-day and 12+-day catalogue matches',()=>{
+  for(const requested of ['4','5','7','10','12+']){
+    const app=setupDesktop();app.els['holiday-category'].value='';app.els['holiday-destination'].value='';app.els['holiday-duration'].value=requested;submitSearch(app);
+    const shown=app.els['search-results'].children.filter(node=>node.className==='search-result');
+    const actual=rows.filter(p=>requested==='12+'?parseInt(p.duration,10)>=12:parseInt(p.duration,10)===Number(requested));
+    assert.ok(actual.length>0,`catalogue should contain a ${requested}-day match`);
+    assert.equal(shown.length,actual.length,`${requested}-day filter result count`);
+    assert.deepEqual(shown.map(card=>card.dataset.packageId),actual.map(p=>p.id));
+    for(const card of shown){
+      const days=parseInt(card.children[1].children[1].textContent.match(/(\d+) Days?/)[1],10);
+      assert.ok(requested==='12+'?days>=12:days===Number(requested),`${card.dataset.packageId} actual duration should match ${requested}`);
+    }
+  }
 });
 
 test('Delhi & Agra / Domestic / 7 days shows ranked catalogue alternatives and a contextual custom-trip handoff',()=>{
@@ -76,14 +91,20 @@ test('Delhi & Agra / Domestic / 7 days shows ranked catalogue alternatives and a
   assert.equal(cards.length,3);
   assert.equal(cards[0].dataset.packageId,'MH-077');
   assert.equal(cards[0].children[0].children[0].src,'/'+photos['MH-077'].small);
+  assert.equal(cards[0].children[0].children[0].width,1280);assert.equal(cards[0].children[0].children[0].height,720);
+  assert.equal(cards[0].children[1].children[0].textContent,'Closest match');
+  assert.equal(cards[0].children[1].children[1].textContent,'Delhi Agra Heritage');
+  assert.equal(cards[0].children[1].children[2].textContent,'Delhi & Agra · 5 Days / 4 Nights');
   assert.equal(cards[0].children[1].children.at(-1).href,'/tours/delhi-agra-heritage-mh-077');
-  assert.match(cards[0].children[1].children[2].textContent,/same destination/i);
+  assert.match(cards[0].children[1].children[3].textContent,/Same destination;.*different duration/i);
   for(const card of cards.slice(1)){
-    assert.match(card.children[1].children[2].textContent,/same holiday type and 7-day duration/i);
-    assert.notEqual(card.children[1].children[0].textContent,'Delhi & Agra · 7 Days / 6 Nights');
+    assert.equal(card.children[1].children[0].textContent,'Same duration, different destination');
+    assert.match(card.children[1].children[3].textContent,/Same holiday type and selected duration/i);
+    assert.notEqual(card.children[1].children[2].textContent,'Delhi & Agra · 7 Days / 6 Nights');
+    assert.ok(rows.some(p=>p.id===card.dataset.packageId&&p.slug===card.children[1].children.at(-1).href.split('/').at(-1)));
   }
   const action=box.children.at(-1);assert.equal(action.className,'btn btn-dark search-custom-cta');
-  assert.match(action.innerHTML,/Customise My Trip on WhatsApp/);assert.match(action.innerHTML,/<svg/);
+  assert.match(action.innerHTML,/Request a Custom Itinerary/);assert.match(action.innerHTML,/<svg/);
   const url=new URL(action.href);assert.equal(url.hostname,'wa.me');assert.equal(url.pathname,'/917666018401');
   const message=url.searchParams.get('text');
   for(const part of ['Domestic','7 days','Delhi & Agra','customised holiday itinerary'])assert.ok(message.includes(part),`missing ${part}`);
@@ -94,8 +115,8 @@ test('Zero-match search without suitable catalogue alternatives retains the cust
   const app=setupDesktop({catalogue:[]});app.els['holiday-destination'].value='Delhi & Agra';app.els['holiday-category'].value='Domestic';app.els['holiday-duration'].value='7';submitSearch(app);
   const box=app.els['search-results'];
   assert.equal(box.querySelectorAll('.search-result').length,0);
-  assert.equal(box.children[2].textContent,'Let us plan a custom holiday for you.');
-  assert.match(box.children.at(-1).innerHTML,/Customise My Trip on WhatsApp/);
+  assert.equal(box.children[0].textContent,'Let us plan a custom holiday for you.');
+  assert.match(box.children.at(-1).innerHTML,/Request a Custom Itinerary/);
   assert.equal(box.querySelectorAll('h3').length,0);
 });
 

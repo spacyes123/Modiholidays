@@ -197,6 +197,27 @@ test('homepage search embeds all published packages with their audited photos an
   assert.match(html,/id="catalogue-reset"[^>]*>Reset filters/);
 });
 
+test('general search explains shorter catalogue durations while featured discovery starts at five days',()=>{
+  const durationSelect=html.match(/<select id="holiday-duration">([\s\S]*?)<\/select>/)?.[1]||'';
+  for(const [value,label] of [['4','4 days'],['5','5 days'],['7','7 days'],['10','10 days'],['12+','12+ days']]){
+    assert.ok(durationSelect.includes(`<option value="${value}">${label}</option>`),`${value} duration option is missing`);
+  }
+  assert.match(html,/Search the full catalogue, including 4-day trips/);
+  assert.match(html,/Featured duration discovery below focuses on journeys of 5 days and longer/);
+  assert.match(homepageRenderer,/Featured discovery focuses on journeys of 5 days and longer/);
+  assert.match(html,/id="search-whatsapp-help"[^>]+aria-label="Ask Modi Holidays for help choosing a holiday on WhatsApp"/);
+  assert.match(html,/href="https:\/\/wa\.me\/917666018401"/);
+});
+
+test('zero-result alternatives use compact landscape cards and a responsive tablet grid',()=>{
+  assert.match(prototype,/<h3|search-results-heading/);
+  assert.match(styles,/\.search-result-photo img\{[^}]*width:100%;height:auto;aspect-ratio:16\/9;object-fit:cover/);
+  assert.match(styles,/#search-results\.has-search-results\{display:grid;width:100%;max-width:990px/);
+  assert.match(styles,/@media\(min-width:701px\) and \(max-width:1000px\)\{#search-results\.has-search-results\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
+  assert.match(styles,/\.search-result-body\{display:flex;flex:1;flex-direction:column/);
+  assert.match(styles,/\.search-result-link\{[^}]*margin-top:auto/);
+});
+
 test('tour-page builder supplies one contextual WhatsApp contact link on every generated public tour page',()=>{
   const builder=fs.readFileSync(path.join(__dirname,'../build_site.py'),'utf8');
   assert.match(builder,/def whatsapp_float\(path, message=None\)/);
