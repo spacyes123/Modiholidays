@@ -42,3 +42,4 @@ jobs:
           scripts/workflow-safety.test.cjs
           scripts/favicon.test.cjs
           scripts/legal-policy-publication.test.cjs
+          scripts/callback-form.test.cjs

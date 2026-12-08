@@ -179,7 +179,7 @@
         .actions button:first-child{background:#55234b;color:white}.actions button:focus-visible,.manage:focus-visible{outline:3px solid #f39a24;outline-offset:3px}
         @media(max-width:700px){.panel{left:12px;bottom:calc(68px + env(safe-area-inset-bottom));width:calc(100vw - 24px);padding:13px}}
       </style>
-      <aside class="panel" role="region" aria-label="Optional analytics choices" aria-live="polite">
+      <aside class="panel" hidden role="region" aria-label="Optional analytics choices" aria-live="polite">
         <p class="message"></p><p><a href="/privacy">Read the Privacy Policy</a></p><div class="actions"></div>
       </aside>`;
     document.body.append(root);
@@ -281,7 +281,9 @@
     enabled = false;
     panel.hidden = true;
   } else {
-    showPreferences();
+    // Consent is opt-in from the footer only; never interrupt the first visit.
+    enabled = false;
+    panel.hidden = true;
   }
   document.addEventListener('click', event => {
     const preferences = event.target.closest?.('[data-analytics-preferences]');
