@@ -17,6 +17,13 @@ const publicRootPages = fs.readdirSync(ROOT).filter(file => file.endsWith('.html
 const tourFiles = catalogue.filter(pkg => pkg.published !== false).map(pkg => path.join('tours', `${pkg.slug}.html`));
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const decodeHtml = value => value.replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+function footerRouteCount(html, route) {
+  const footer = html.match(/<footer\b[\s\S]*?<\/footer>/i)?.[0] || '';
+  const escaped = route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return [...footer.matchAll(/<a\b[^>]*>/gi)].filter(([tag]) =>
+    new RegExp(`href=["']${escaped}["']`, 'i').test(tag) && !/\bdata-analytics-preferences\b/i.test(tag)
+  ).length;
+}
 const physicalPageForUrl = value => {
   const pathname = decodeURIComponent(new URL(value).pathname).replace(/^\/+/, '');
   if (legalApproval.approved && POLICY_FILES.includes(`${pathname}.html`)) return path.join(ROOT, STAGING_RELATIVE, `${pathname}.html`);
@@ -100,7 +107,7 @@ test('nested tour footer keeps legal routes root-relative without double-slash p
   assert.ok(fs.existsSync(tourPage), 'run the strict Cloudflare artifact build before footer route checks');
   const html = fs.readFileSync(tourPage, 'utf8');
   for (const route of ['/privacy', '/terms', '/cancellation']) {
-    assert.equal([...html.matchAll(new RegExp(`href=["']${route}["']`, 'g'))].length, 1, `nested footer must link to ${route}`);
+    assert.equal(footerRouteCount(html, route), 1, `nested footer must link to ${route}`);
   }
   assert.doesNotMatch(html, /href=["']\.\.\/\/(?:privacy|terms|cancellation)(?:[?#][^"']*)?["']/i, 'nested footer must not generate parent-relative double-slash policy paths');
 });
@@ -336,7 +343,7 @@ test('Cloudflare production artifact includes exactly approved policies and excl
     for (const file of collectHtml(output)) {
       const html = fs.readFileSync(file, 'utf8');
       for (const route of ['/privacy', '/terms', '/cancellation']) {
-        assert.equal((html.match(new RegExp(`href=["']${route}["']`, 'g')) || []).length, legalApproval.approved ? 1 : 0, `${path.relative(output, file)} footer link ${route}`);
+        assert.equal(footerRouteCount(html, route), legalApproval.approved ? 1 : 0, `${path.relative(output, file)} footer link ${route}`);
       }
     }
     assert.equal(fs.existsSync(path.join(output, 'sitemap.xml')), true);

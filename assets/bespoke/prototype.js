@@ -55,7 +55,7 @@ function customMessage(destination,category,days){return [
   'Please suggest an itinerary based on these preferences.'
 ].join('\n');}
 function addWhatsAppAction(box,message){
-  const action=document.createElement('a');action.className='btn btn-dark search-custom-cta';action.href=whatsAppUrl(message);action.dataset.message=message;action.setAttribute('aria-label','Ask Modi Holidays to customise this trip on WhatsApp');
+  const action=document.createElement('a');action.className='btn btn-dark search-custom-cta';action.href=whatsAppUrl(message);action.dataset.message=message;action.dataset.analyticsEvent='custom_itinerary_click';action.setAttribute('aria-label','Ask Modi Holidays to customise this trip on WhatsApp');
   action.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.52 3.48A11.8 11.8 0 0 0 12.12 0C5.58 0 .25 5.32.25 11.87c0 2.09.55 4.13 1.59 5.92L.15 24l6.36-1.67a11.9 11.9 0 0 0 5.6 1.42h.01c6.55 0 11.88-5.33 11.88-11.88 0-3.17-1.23-6.15-3.48-8.39ZM12.12 21.7a9.8 9.8 0 0 1-4.99-1.37l-.36-.21-3.77.99 1.01-3.67-.24-.38a9.8 9.8 0 1 1 8.35 4.64Zm5.38-7.34c-.29-.15-1.72-.85-1.99-.95-.27-.1-.46-.15-.65.15-.2.29-.75.95-.92 1.14-.2.29-.22.31-.51.16-.29-.15-1.23-.45-2.34-1.44-.86-.77-1.44-1.72-1.61-2.01-.17-.29-.02-.45.13-.6.13-.13.29-.34.44-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.51-.07-.15-.65-1.57-.9-2.15-.24-.57-.48-.49-.65-.5h-.56c-.2 0-.51.07-.78.37-.27.29-1.02 1-1.02 2.43s1.05 2.82 1.2 3.01c.2.2 2.06 3.15 4.99 4.42.7.3 1.25.48 1.68.61.71.23 1.36.2 1.87.12.57-.08 1.72-.7 1.97-1.38.24-.68.17-1.26.1-1.38-.07-.12-.27-.2-.56-.34Z"/></svg><span>Request a Custom Itinerary</span>';
   box.append(action);
 }

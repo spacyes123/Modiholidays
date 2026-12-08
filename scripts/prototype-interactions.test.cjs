@@ -104,6 +104,7 @@ test('Delhi & Agra / Domestic / 7 days shows ranked catalogue alternatives and a
     assert.ok(rows.some(p=>p.id===card.dataset.packageId&&p.slug===card.children[1].children.at(-1).href.split('/').at(-1)));
   }
   const action=box.children.at(-1);assert.equal(action.className,'btn btn-dark search-custom-cta');
+  assert.equal(action.dataset.analyticsEvent,'custom_itinerary_click');
   assert.match(action.innerHTML,/Request a Custom Itinerary/);assert.match(action.innerHTML,/<svg/);
   const url=new URL(action.href);assert.equal(url.hostname,'wa.me');assert.equal(url.pathname,'/917666018401');
   const message=url.searchParams.get('text');

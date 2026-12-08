@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "status": "owner_approved",
-  "approvedAt": "2026-12-01",
-  "approvalReference": "Explicit proprietor approval in the owner instruction dated 2026-12-01 for the exact SHA-256 versions recorded in documentHashes.",
+  "approvedAt": "2026-12-08",
+  "approvalReference": "Owner explicitly approved the revised Privacy Policy only on 2026-12-08; Terms and Cancellation remain unchanged and retain their prior exact-version approvals.",
   "documentHashes": {
-    "privacy.html": "271be0e76fa0690c957222e603213a53fedce44903ce3dd7ab25e89fd7f1ecfb",
+    "privacy.html": "45474b306e2ea53af36829e1e5f2ebf7e281635b9d0025f1dec758a49608e913",
     "terms.html": "2fefd0d88a23002de53c88fe4ec5a8322489eee75dc4890eead38923cde27419",
     "cancellation.html": "40f8372ef7cdaf71e50501c7e18362f36dd1a70224df7ceecd88e94fe50a495f"
   },
@@ -20,7 +20,6 @@
     "correspondenceAddress": "Modi House, 2/11, Pragati Society, Mahavir Nagar, Kandivali West, Mumbai – 400067, Maharashtra, India",
     "principalBusinessAddressVerified": false
   },
-  "proposedEffectiveDate": "2026-12-01",
   "ownerApprovalEvidence": {
     "source": "Owner instruction in this conversation",
     "approvalDate": "2026-12-01",
@@ -30,5 +29,18 @@
       "cancellation.html": "40f8372ef7cdaf71e50501c7e18362f36dd1a70224df7ceecd88e94fe50a495f"
     },
     "independentLegalCounselSignoff": false
-  }
+  },
+  "documentEffectiveDates": {
+    "privacy.html": "The date this revision is first published on modiholidays.in",
+    "terms.html": "2026-12-01",
+    "cancellation.html": "2026-12-01"
+  },
+  "revisionApprovalEvidence": [
+    {
+      "document": "privacy.html",
+      "approvedAt": "2026-12-08",
+      "sha256": "45474b306e2ea53af36829e1e5f2ebf7e281635b9d0025f1dec758a49608e913",
+      "reference": "Owner approval in the instruction dated 2026-12-08 for the approved GA4 Privacy Policy revision; production deployment not authorised."
+    }
+  ]
 }
