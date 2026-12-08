@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..');
 const dist = process.env.MH_PUBLIC_ARTIFACT_DIR || path.join(root, 'dist');
 const measurementId = 'G-ZVD0HEJK06';
 const approvedHashes = {
-  'privacy.html': '271be0e76fa0690c957222e603213a53fedce44903ce3dd7ab25e89fd7f1ecfb',
+  'privacy.html': '45474b306e2ea53af36829e1e5f2ebf7e281635b9d0025f1dec758a49608e913',
   'terms.html': '2fefd0d88a23002de53c88fe4ec5a8322489eee75dc4890eead38923cde27419',
   'cancellation.html': '40f8372ef7cdaf71e50501c7e18362f36dd1a70224df7ceecd88e94fe50a495f'
 };
@@ -52,13 +52,19 @@ test('GA4 bootstrap appears exactly once on every indexable sitemap page and now
   }
 });
 
-test('approved policy wording and exact hashes remain unchanged', () => {
+test('approved GA4 Privacy Policy wording and exact policy hashes are recorded', () => {
   const approval = evaluatePolicyApproval(root);
   assert.equal(approval.approved, true);
   for (const page of POLICY_FILES) assert.equal(sha256File(path.join(root, 'owner-review-legal', 'publication-staging', page)), approvedHashes[page], page);
   const privacy = fs.readFileSync(path.join(root, 'owner-review-legal', 'publication-staging', 'privacy.html'), 'utf8');
-  assert.match(privacy, /does not use analytics or advertising scripts/i);
-  assert.match(privacy, /does not include analytics or advertising scripts or code that sets browser cookies or uses local storage/i);
+  assert.match(privacy, /We configure Google Analytics 4 to avoid automatic collection of outbound-link clicks, form interactions and site-search terms\./);
+  assert.match(privacy, /Our Google Analytics 4 property is configured with a 14-month retention period for event-level and user-level data\./);
+  assert.match(privacy, /This revision takes effect on the date it is first published on modiholidays\.in\./);
+  assert.doesNotMatch(privacy, /does not use analytics or advertising scripts|does not include analytics or advertising scripts or code that sets browser cookies or uses local storage/i);
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'owner-review-legal', 'publication-staging', 'approval.json'), 'utf8'));
+  assert.equal(manifest.revisionApprovalEvidence[0].document, 'privacy.html');
+  assert.equal(manifest.revisionApprovalEvidence[0].sha256, approvedHashes['privacy.html']);
+  assert.equal(manifest.documentEffectiveDates['privacy.html'], 'The date this revision is first published on modiholidays.in');
 });
 
 function fakeElement(shadow, panel, message, actions) {

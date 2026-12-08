@@ -65,10 +65,14 @@ test('legal publication is closed by default and opens only for exact owner-appr
   }
 });
 
-test('staged owner-reviewed pages use the proposed effective date and remain approval-gated by exact hashes', () => {
+test('staged approved pages retain document-specific effective dates and exact-version hashes', () => {
   const stage = path.join(ROOT, STAGING_RELATIVE);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, APPROVAL_RELATIVE), 'utf8'));
-  assert.equal(manifest.proposedEffectiveDate, '2026-12-01');
+  assert.deepEqual(manifest.documentEffectiveDates, {
+    'privacy.html': 'The date this revision is first published on modiholidays.in',
+    'terms.html': '2026-12-01',
+    'cancellation.html': '2026-12-01'
+  });
   assert.ok(['pending_owner_approval', 'owner_approved'].includes(manifest.status));
   if (manifest.status === 'pending_owner_approval') {
     assert.equal(manifest.approvedAt, null);
@@ -82,7 +86,11 @@ test('staged owner-reviewed pages use the proposed effective date and remain app
     const fullPath = path.join(stage, file);
     const html = fs.readFileSync(fullPath, 'utf8');
     assert.equal(manifest.documentHashes[file], sha256File(fullPath), `${file} hash must match the exact reviewed copy`);
-    assert.match(html, /Effective date:<\/strong> 1 December 2026/, `${file} proposed date`);
+    if (file === 'privacy.html') {
+      assert.match(html, /Effective date:<\/strong> This revision takes effect on the date it is first published on modiholidays\.in\./, `${file} publication-based effective date`);
+    } else {
+      assert.match(html, /Effective date:<\/strong> 1 December 2026/, `${file} existing date`);
+    }
     assert.doesNotMatch(html, /\[Effective date pending owner approval\]/i, `${file} must not show a placeholder date`);
     assert.match(html, /Harsh Modi/, `${file} authorised proprietor/grievance identity`);
     assert.match(html, /Proprietor &amp; Grievance Officer/, `${file} authorised designation`);
@@ -180,7 +188,11 @@ test('actual staged policy pages resolve on extensionless review routes with all
       const html = await response.text();
       assert.match(html, new RegExp(`<link rel="canonical" href="https://modiholidays\\.in/${route}">`));
       assert.match(html, /name="robots" content="noindex,nofollow"/);
-      assert.match(html, /1 December 2026/);
+      if (file === 'privacy.html') {
+        assert.match(html, /This revision takes effect on the date it is first published on modiholidays\.in\./);
+      } else {
+        assert.match(html, /1 December 2026/);
+      }
       assert.match(html, /Harsh Modi/);
       assert.match(html, /Proprietor &amp; Grievance Officer/);
       assert.equal(html.includes(`[Effective date pending owner approval]`), false, file);
