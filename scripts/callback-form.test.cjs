@@ -7,12 +7,15 @@ const test = require('node:test');
 
 const root = path.resolve(__dirname, '..');
 const artifact = process.env.MH_PUBLIC_ARTIFACT_DIR || path.join(root, 'dist');
+const sourceConfig = fs.readFileSync(path.join(root, 'assets/config.js'), 'utf8');
+const sourceScript = fs.readFileSync(path.join(root, 'assets/main.js'), 'utf8');
+const sourceGenerator = fs.readFileSync(path.join(root, 'scripts/render-homepage.py'), 'utf8');
 
 test('homepage callback form has the approved short fields and catalogue destination suggestions', () => {
   const html = fs.readFileSync(path.join(artifact, 'index.html'), 'utf8');
   assert.equal((html.match(/id="homepage-callback-form"/g) || []).length, 1);
   assert.match(html, /<h2 id="callback-heading">Get a personalised holiday plan<\/h2>/);
-  assert.match(html, /The callback service is not available yet; you can reach our team on WhatsApp instead\./);
+  assert.doesNotMatch(html, /Your callback request was recorded/);
   assert.match(html, /id="callback-destination" name="destination"[^>]*list="callback-destination-options"/);
   assert.doesNotMatch(html.match(/<input id="callback-destination"[^>]*>/)?.[0] || '', /\brequired\b/);
   const mobile = html.match(/<input id="callback-mobile"[^>]*>/)?.[0] || '';
@@ -30,17 +33,24 @@ test('homepage callback form has the approved short fields and catalogue destina
   assert.match(html, /<label class="callback-consent"[^>]*><input id="callback-consent"[^>]*type="checkbox"[^>]*required> <span>Contact me about my holiday enquiry\.<\/span><\/label>/);
   assert.match(html, /<button class="btn btn-dark callback-submit" type="submit" disabled[^>]*>Get a Callback<\/button>/);
   assert.match(html, /Details entered here are not sent or saved/);
+  assert.match(sourceGenerator, /callback-captcha/);
+  assert.match(sourceGenerator, /callback-website/);
 });
 
 test('callback intake stays disabled and cannot submit or leak fields into analytics before a secure endpoint exists', () => {
   const html = fs.readFileSync(path.join(artifact, 'index.html'), 'utf8');
   const config = fs.readFileSync(path.join(artifact, 'assets/config.js'), 'utf8');
-  const pageScript = fs.readFileSync(path.join(artifact, 'assets/bespoke/prototype.js'), 'utf8');
+  const pageScript = fs.readFileSync(path.join(root, 'assets/bespoke/prototype.js'), 'utf8');
   const analytics = fs.readFileSync(path.join(artifact, 'assets/ga4-consent.js'), 'utf8');
+  assert.match(sourceConfig, /publicCallbackEndpoint:\s*""/);
+  assert.match(sourceConfig, /callbackTurnstileSiteKey:\s*""/);
   assert.match(config, /publicEnquiryEndpoint:\s*""/);
-  assert.match(config, /turnstileSiteKey:\s*""/);
-  assert.match(pageScript, /homepage-callback-form[\s\S]*?event\.preventDefault\(\)/);
-  assert.match(html, /The callback service is not available yet/);
+  assert.doesNotMatch(pageScript, /homepage-callback-form[\s\S]*?event\.preventDefault\(\)/);
+  assert.match(sourceScript, /api\/public\/callback/);
+  assert.match(sourceScript, /action: 'homepage_callback'/);
+  assert.match(sourceScript, /contactConsent: true/);
+  assert.match(sourceScript, /idempotencyKey/);
+  assert.match(sourceScript, /not been confirmed as saved/);
   assert.match(html, /href="https:\/\/wa\.me\/917666018401\?text=[^"]+"[^>]*data-home-whatsapp/);
   assert.doesNotMatch(analytics, /callback-mobile|callback-consent|callback-destination/);
   assert.doesNotMatch(analytics, /homepage-callback-form|FormData\(/);

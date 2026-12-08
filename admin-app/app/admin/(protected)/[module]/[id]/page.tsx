@@ -48,6 +48,7 @@ export default async function Detail({
   let content: React.ReactNode;
   if (module === "enquiries") {
     const profiles = await records("admin_profiles");
+    const isCallback = row?.details.source === "homepage_callback";
     const fields = [
       ...enquiryFields,
       {
@@ -60,11 +61,25 @@ export default async function Detail({
             .map((p) => ({ value: p.id, label: String(p.display_name) })),
         ],
       },
-    ];
+    ].filter((field) => !isCallback || field.key !== "source");
+    const consentEvidence = isCallback && row
+      ? (await records("callback_consent_evidence", { column: "enquiry_id", value: id }))[0]
+      : null;
     const data = row
       ? {
           ...defaultEnquiry,
           ...row.details,
+          ...(isCallback ? {
+            name: "Website callback request",
+            mobile: String(row.details.mobile || ""),
+            whatsapp: String(row.details.whatsapp || row.details.mobile || ""),
+            departure_city: "Not provided",
+            destinations: String(row.details.destinations || "Not specified"),
+            adults: 1,
+            children: 0,
+            children_ages: [],
+            rooms: 1,
+          } : {}),
           status: row.status,
           assigned_to: row.assigned_to || "",
           follow_up: row.follow_up || "",
@@ -87,6 +102,17 @@ export default async function Detail({
     content = (
       <>
         <section className="panel">
+          {isCallback && !fresh && (
+            <aside className="notice" aria-label="Callback enquiry details">
+              <h2>Website callback request</h2>
+              <p><strong>Mobile:</strong> {String(row!.details.mobile || "Not recorded")}</p>
+              <p><strong>Preferred destination:</strong> {String(row!.details.destinations || "No preference supplied")}</p>
+              <p><strong>Submitted:</strong> <time dateTime={String(row!.created_at || "")}>{row!.created_at ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(String(row!.created_at))) : "Unavailable"}</time></p>
+              <p><strong>Contact consent:</strong> {consentEvidence ? String(consentEvidence.consent_text) : "Consent record not available"}</p>
+              <p><strong>Consent recorded:</strong> {consentEvidence ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(String(consentEvidence.consented_at))) : "Unavailable"}</p>
+              <p>After contacting the customer, update the lead status and record the outcome in Communication &amp; follow-up history.</p>
+            </aside>
+          )}
           <SaveForm
             operation="enquiry"
             id={fresh ? undefined : id}

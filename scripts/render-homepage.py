@@ -153,8 +153,8 @@ def callback_section():
     <div class="callback-inner">
       <p class="eyebrow">A PERSONAL TOUCH</p>
       <h2 id="callback-heading">Get a personalised holiday plan</h2>
-      <p class="sub">Tell us your preferred destination. The callback service is not available yet; you can reach our team on WhatsApp instead.</p>
-      <p class="callback-readiness" id="callback-readiness" role="status">Details entered here are not sent or saved. Please <a data-home-whatsapp data-message="{escape(fallback_message, quote=True)}" href="{escape(whatsapp(fallback_message), quote=True)}">contact us on WhatsApp</a> instead.</p>
+      <p class="sub">Share your travel preference and number so our team can contact you with itinerary options.</p>
+      <p class="callback-readiness" id="callback-readiness" role="status" aria-live="polite"><span id="callback-status-message">The callback form is not active yet. Details are not sent or saved.</span> <span id="callback-fallback-copy">You can</span> <a id="callback-whatsapp-fallback" data-home-whatsapp data-message="{escape(fallback_message, quote=True)}" href="{escape(whatsapp(fallback_message), quote=True)}">contact us on WhatsApp</a><span id="callback-fallback-ending"> instead.</span></p>
       <form id="homepage-callback-form" class="callback-form">
         <label for="callback-destination">Preferred destination <span>(optional)</span>
           <input id="callback-destination" name="destination" type="text" list="callback-destination-options" maxlength="100" autocomplete="off" placeholder="e.g. Kerala">
@@ -164,6 +164,8 @@ def callback_section():
           <input id="callback-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" required pattern="(?:\\+?91[ -]?)?[6-9][0-9]{{4}}[ -]?[0-9]{{5}}" maxlength="16" placeholder="+91 98765 43210" title="Enter a valid Indian mobile number, with or without the +91 country code.">
         </label>
         <label class="callback-consent" for="callback-consent"><input id="callback-consent" name="contactConsent" type="checkbox" required> <span>Contact me about my holiday enquiry.</span></label>
+        <div id="callback-captcha" class="callback-captcha" hidden aria-label="Callback request verification"></div>
+        <input id="callback-website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="callback-honeypot">
         <button class="btn btn-dark callback-submit" type="submit" disabled aria-describedby="callback-readiness">Get a Callback</button>
       </form>
     </div>

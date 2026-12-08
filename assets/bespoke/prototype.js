@@ -115,5 +115,3 @@ if(homeFloat&&searchPanel&&'IntersectionObserver' in window){new IntersectionObs
 // The full enquiry form collects contact details and verifies CAPTCHA before CRM intake.
 const crmLink=document.getElementById('crm-enquiry-link');
 if(crmLink && window.MODI_HOLIDAYS_CONFIG?.publicEnquiryEndpoint==='/api/public/enquiries' && window.MODI_HOLIDAYS_CONFIG?.turnstileSiteKey){crmLink.hidden=false;crmLink.addEventListener('click',()=>{const destination=document.getElementById('where').value.trim();crmLink.href='plan-my-holiday.html'+(destination?'?destination='+encodeURIComponent(destination):'');});}
-const callbackForm=document.getElementById('homepage-callback-form');
-if(callbackForm)callbackForm.addEventListener('submit',event=>{event.preventDefault();const status=document.getElementById('callback-readiness');if(status)status.textContent='Callback requests are not available through this form yet. No details were sent or saved. Please contact us on WhatsApp instead.';});

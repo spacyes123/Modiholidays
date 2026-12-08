@@ -89,6 +89,9 @@
 .callback-form input[type="text"], .callback-form input[type="tel"] { width: 100%; min-width: 0; min-height: 48px; box-sizing: border-box; border: 1px solid #af91a7; border-radius: 6px; padding: 10px 12px; color: var(--ink); background: #fff; font: inherit; }
 .callback-form input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .callback-form .callback-consent { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 10px; min-width: 0; font-size: .9rem; line-height: 1.5; cursor: pointer; }
+.callback-form .callback-captcha { grid-column: 1 / -1; min-height: 0; }
+.callback-form .callback-honeypot { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.callback-form .callback-honeypot:focus { position: static; width: auto; height: auto; clip: auto; margin: 0; }
 .callback-consent input { flex: 0 0 auto; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--wine); }
 .callback-form .callback-submit { justify-self: start; min-height: 48px; }
 .callback-form .callback-submit:disabled { cursor: not-allowed; opacity: .58; }

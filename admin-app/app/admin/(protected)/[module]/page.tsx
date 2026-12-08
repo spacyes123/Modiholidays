@@ -145,6 +145,9 @@ export default async function ModuleList({
                       <Link href={"/admin/" + module + "/" + r.id}>
                         {r.title || r.name}
                       </Link>
+                      {module === "enquiries" && r.details.source === "homepage_callback" && (
+                        <div className="small">Callback · {String(r.details.mobile || "No mobile recorded")} · {String(r.details.destinations || "No destination preference")}</div>
+                      )}
                     </td>
                     <td>{r.reference || r.id.slice(0, 8)}</td>
                     <td>
