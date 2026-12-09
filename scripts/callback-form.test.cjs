@@ -32,7 +32,10 @@ test('homepage callback form has the approved short fields and catalogue destina
   assert.equal(indianMobile.test('1234567890'), false);
   assert.match(html, /<label class="callback-consent"[^>]*><input id="callback-consent"[^>]*type="checkbox"[^>]*required> <span>Contact me about my holiday enquiry\.<\/span><\/label>/);
   assert.match(html, /<button class="btn btn-dark callback-submit" type="submit" disabled[^>]*>Get a Callback<\/button>/);
-  assert.match(html, /Details entered here are not sent or saved/);
+  assert.match(sourceGenerator, /id="callback-status-message"/);
+  assert.match(sourceGenerator, /id="callback-whatsapp-fallback" data-home-whatsapp/);
+  assert.match(sourceGenerator, /callback-submit" type="submit" disabled/);
+  assert.match(sourceGenerator, /id="callback-readiness"[^\n]*role="status"[^\n]*aria-live="polite"/);
   assert.match(sourceGenerator, /callback-captcha/);
   assert.match(sourceGenerator, /callback-website/);
 });
@@ -45,9 +48,13 @@ test('callback intake stays disabled and cannot submit or leak fields into analy
   assert.match(sourceConfig, /publicCallbackEndpoint:\s*""/);
   assert.match(sourceConfig, /callbackTurnstileSiteKey:\s*""/);
   assert.match(config, /publicEnquiryEndpoint:\s*""/);
+  assert.match(config, /publicCallbackEndpoint:\s*""/);
+  assert.match(config, /callbackTurnstileSiteKey:\s*""/);
   assert.doesNotMatch(pageScript, /homepage-callback-form[\s\S]*?event\.preventDefault\(\)/);
   assert.match(sourceScript, /api\/public\/callback/);
   assert.match(sourceScript, /action: 'homepage_callback'/);
+  assert.match(sourceScript, /callbackButton\.disabled\s*=\s*!callbackEndpoint\s*\|\|\s*!callbackSiteKey\s*\|\|/);
+  assert.match(sourceScript, /if\s*\(!callbackEndpoint\s*\|\|\s*!callbackSiteKey\)/);
   assert.match(sourceScript, /contactConsent: true/);
   assert.match(sourceScript, /idempotencyKey/);
   assert.match(sourceScript, /not been confirmed as saved/);
