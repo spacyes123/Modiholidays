@@ -133,12 +133,27 @@ function harness({ cookieWritable = true, initialCookie = '', protocol = 'https:
   return { win, doc, listeners, appendedScripts, elements, actions, message, panel, cookies, cookieWrites };
 }
 
+function openCookiePreferences(harnessState) {
+  const link = { dataset: { analyticsPreferences: '' } };
+  const event = {
+    target: { closest: selector => selector === '[data-analytics-preferences]' ? link : null },
+    prevented: false,
+    preventDefault() { this.prevented = true; }
+  };
+  for (const listener of harnessState.listeners.click || []) listener(event);
+  assert.equal(event.prevented, true, 'footer Cookie Preferences opens the privacy controls without navigation');
+}
+
 test('GA4 is blocked before explicit consent, persists choices for 180 days, sends one page_view after opt-in, and allowlists non-PII parameters', () => {
   const { win, doc, listeners, appendedScripts, elements, actions, message, panel, cookies, cookieWrites } = harness();
   assert.equal(appendedScripts.length, 0, 'no Google request before a choice');
   assert.equal(win.dataLayer.length, 0, 'no pre-consent event queue');
+  assert.equal(panel.hidden, true, 'no automatic popup on the initial visit');
+  assert.equal(actions.children.length, 0, 'consent choices wait for the visitor to open footer preferences');
   const ui = elements.get('ui');
   assert.ok(ui);
+  openCookiePreferences({ listeners });
+  assert.equal(panel.hidden, false, 'the visitor can open choices from Cookie Preferences');
   assert.match(message.textContent, /loads only after you accept/i);
   assert.match(message.textContent, /not sent to Google/i);
   assert.match(message.textContent, /180 days/);
@@ -147,7 +162,7 @@ test('GA4 is blocked before explicit consent, persists choices for 180 days, sen
   assert.equal(appendedScripts.length, 0, 'rejecting analytics still makes no Google request');
   assert.equal(cookies.get('mh_analytics_consent'), 'rejected');
   assert.match(cookieWrites[0], /Max-Age=15552000; Path=\/; SameSite=Lax; Secure/);
-  win.__mhGa4Controller.open();
+  openCookiePreferences({ listeners });
   const accept = actions.children.find(button => button.textContent === 'Accept Analytics');
   accept.listeners.click();
   assert.equal(appendedScripts.length, 1);
@@ -232,16 +247,21 @@ test('saved acceptance is honored on a later page, saved rejection remains analy
   const accepted = harness({ initialCookie: 'mh_analytics_consent=accepted' });
   assert.equal(accepted.appendedScripts.length, 1, 'prior affirmative consent loads GA on the next page');
   assert.equal(accepted.win.dataLayer.filter(args => args[0] === 'event' && args[1] === 'page_view').length, 1);
+  assert.equal(accepted.panel.hidden, true, 'a returning accepted visitor sees no automatic popup');
   const rejected = harness({ initialCookie: 'mh_analytics_consent=rejected' });
   assert.equal(rejected.appendedScripts.length, 0, 'saved rejection does not request Google scripts');
   assert.equal(rejected.win.dataLayer.length, 0);
+  assert.equal(rejected.panel.hidden, true, 'a returning rejected visitor sees no automatic popup');
   const unavailable = harness({ cookieWritable: false });
+  assert.equal(unavailable.panel.hidden, true, 'storage-unavailable visitors are not interrupted');
+  openCookiePreferences(unavailable);
   const accept = unavailable.actions.children.find(button => button.textContent === 'Accept Analytics');
   accept.listeners.click();
   assert.equal(unavailable.appendedScripts.length, 0, 'storage failure keeps analytics off');
   assert.match(unavailable.message.textContent, /will stay off/i);
   assert.equal(unavailable.win.__mhGa4Controller.enabled, false);
   const rejectWithoutStorage = harness({ cookieWritable: false });
+  openCookiePreferences(rejectWithoutStorage);
   rejectWithoutStorage.actions.children.find(button => button.textContent === 'Reject Analytics').listeners.click();
   assert.equal(rejectWithoutStorage.appendedScripts.length, 0, 'reject works without browser storage');
   assert.match(rejectWithoutStorage.message.textContent, /Analytics remain off/i);

@@ -98,6 +98,7 @@ export async function records(
       "operations_settings",
       "pdf_exports",
       "audit_logs",
+      "callback_consent_evidence",
     ].includes(table)
   )
     throw Error("Unknown record type");
@@ -107,7 +108,7 @@ export async function records(
     let query = db
       .from(table)
       .select(selection(table))
-      .order(table === "itinerary_days" ? "position" : "created_at", {
+      .order(table === "itinerary_days" ? "position" : table === "callback_consent_evidence" ? "consented_at" : "created_at", {
         ascending: table === "itinerary_days",
       })
       .range(offset, offset + 999);

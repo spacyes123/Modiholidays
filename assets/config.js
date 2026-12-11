@@ -8,8 +8,11 @@ window.MODI_HOLIDAYS_CONFIG = {
   whatsappNumber: "917666018401", // Owner-provided business WhatsApp
   businessEmail: "modiholidays15@gmail.com",
   businessPhoneDisplay: "+91 76660 18401",
-  publicEnquiryEndpoint: "", // Enable /api/public/enquiries only on the configured Next.js host
-  turnstileSiteKey: "", // Configure the public site key together with the server's Turnstile secret
+  publicEnquiryEndpoint: "", // Existing full-enquiry endpoint; separate from the static callback Worker
+  turnstileSiteKey: "", // Existing full-enquiry widget site key
+  publicCallbackEndpoint: "", // Keep empty until staging Worker, RPC and staff visibility are verified
+  callbackTurnstileSiteKey: "", // Staging-host Turnstile site key; action homepage_callback
+  callbackAllowedOrigin: "", // Exact staging branch alias; never populated in production builds
   baseLocation: "Mumbai, Maharashtra, India",
   responsePromise: "We usually respond during business hours.",
   defaultMessage: "Hello Modi Holidays, I would like help planning a holiday."

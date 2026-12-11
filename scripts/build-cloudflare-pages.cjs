@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { POLICY_FILES, STAGING_RELATIVE, evaluatePolicyApproval, approvedPolicyPages, publicLegalHtml } = require('./legal-policy-approval.cjs');
+const { getCallbackBuildConfig, applyCallbackBuildConfig } = require('./callback-preview-config.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DRAFT_PAGES = new Set(POLICY_FILES);
@@ -118,7 +119,7 @@ function addAnalyticsToSitemapPages(output, sitemap, packages) {
   return urls.length;
 }
 
-function copyPublicTree(source, destination, includePolicyLinks) {
+function copyPublicTree(source, destination, includePolicyLinks, callbackConfig) {
   fs.mkdirSync(destination, { recursive: true });
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
     const from = path.join(source, entry.name);
@@ -127,9 +128,10 @@ function copyPublicTree(source, destination, includePolicyLinks) {
     const to = path.join(destination, entry.name);
     if (entry.isDirectory()) {
       fs.mkdirSync(to, { recursive: true });
-      copyPublicTree(from, to, includePolicyLinks);
+      copyPublicTree(from, to, includePolicyLinks, callbackConfig);
     } else if (entry.isFile()) {
-      if (entry.name.endsWith('.html')) fs.writeFileSync(to, policyLinks(fs.readFileSync(from, 'utf8'), includePolicyLinks), 'utf8');
+      if (relativePath === 'assets/config.js') fs.writeFileSync(to, applyCallbackBuildConfig(fs.readFileSync(from, 'utf8'), callbackConfig), 'utf8');
+      else if (entry.name.endsWith('.html')) fs.writeFileSync(to, policyLinks(fs.readFileSync(from, 'utf8'), includePolicyLinks), 'utf8');
       else fs.copyFileSync(from, to);
     }
   }
@@ -176,8 +178,9 @@ function assemble(outputArgument, options = {}) {
     fs.writeFileSync(path.join(output, name), html, 'utf8');
   }
 
-  copyPublicTree(path.join(ROOT, 'assets'), path.join(output, 'assets'), includePolicies);
-  copyPublicTree(path.join(ROOT, 'tours'), path.join(output, 'tours'), includePolicies);
+  const callbackConfig = mode === 'deploy' ? getCallbackBuildConfig(options.env || process.env) : { endpoint: '', siteKey: '', allowedOrigin: '' };
+  copyPublicTree(path.join(ROOT, 'assets'), path.join(output, 'assets'), includePolicies, callbackConfig);
+  copyPublicTree(path.join(ROOT, 'tours'), path.join(output, 'tours'), includePolicies, callbackConfig);
   const reviewPages = mode === 'review' ? approvedPolicyPagesFromStaging(ROOT) : null;
   placePolicyPages(output, approvedPages, reviewPages, mode);
   for (const name of ['robots.txt', 'sitemap.xml', '_headers']) {

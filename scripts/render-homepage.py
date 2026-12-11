@@ -145,6 +145,33 @@ def duration_section():
     </section>'''
 
 
+def callback_section():
+    destinations = sorted({p['destination'] for p in CATALOGUE.values()}, key=str.casefold)
+    suggestions = ''.join(f'<option value="{escape(destination, quote=True)}">' for destination in destinations)
+    fallback_message = 'Hello Modi Holidays, please contact me about a holiday enquiry.'
+    return f'''<section class="section discovery callback-section" id="callback-request" aria-labelledby="callback-heading">
+    <div class="callback-inner">
+      <p class="eyebrow">A PERSONAL TOUCH</p>
+      <h2 id="callback-heading">Get a personalised holiday plan</h2>
+      <p class="sub">Share your travel preference and number so our team can contact you with itinerary options.</p>
+      <p class="callback-readiness" id="callback-readiness" role="status" aria-live="polite"><span id="callback-status-message">The callback form is not active yet. Details are not sent or saved.</span> <span id="callback-fallback-copy">You can</span> <a id="callback-whatsapp-fallback" data-home-whatsapp data-message="{escape(fallback_message, quote=True)}" href="{escape(whatsapp(fallback_message), quote=True)}">contact us on WhatsApp</a><span id="callback-fallback-ending"> instead.</span></p>
+      <form id="homepage-callback-form" class="callback-form">
+        <label for="callback-destination">Preferred destination <span>(optional)</span>
+          <input id="callback-destination" name="destination" type="text" list="callback-destination-options" maxlength="100" autocomplete="off" placeholder="e.g. Kerala">
+          <datalist id="callback-destination-options">{suggestions}</datalist>
+        </label>
+        <label for="callback-mobile">Mobile number <span>(required, India)</span>
+          <input id="callback-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" required pattern="(?:\\+?91[\\x20\\x2d]?)?[6-9][0-9]{{4}}[\\x20\\x2d]?[0-9]{{5}}" maxlength="16" placeholder="+91 98765 43210" title="Enter a valid Indian mobile number, with or without the +91 country code.">
+        </label>
+        <label class="callback-consent" for="callback-consent"><input id="callback-consent" name="contactConsent" type="checkbox" required> <span>Contact me about my holiday enquiry.</span></label>
+        <div id="callback-captcha" class="callback-captcha" hidden aria-label="Callback request verification"></div>
+        <input id="callback-website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="callback-honeypot">
+        <button class="btn btn-dark callback-submit" type="submit" disabled aria-describedby="callback-readiness">Get a Callback</button>
+      </form>
+    </div>
+    </section>'''
+
+
 def trending_section():
     cards = []
     for name, key, description in TRENDING:
@@ -282,12 +309,12 @@ if __name__ == '__main__':
     page = page.replace('</head>', f'{head_additions}</head>', 1)
 
     slots = {
-        '<!-- cloud-discovery:duration -->': duration_section(),
+        '<!-- cloud-discovery:duration -->': duration_section() + callback_section(),
         '<!-- cloud-discovery:trending -->': trending_section(),
         '<!-- cloud-discovery:calendar -->': calendar_section(),
         '<!-- cloud-discovery:scheduled -->': scheduled_section(),
         '<!-- cloud-discovery:dialog -->': (
-            DIALOG + '\n<script defer src="/assets/bespoke/holiday-discovery.js"></script>'
+            DIALOG + '\n<script defer src="/assets/bespoke/holiday-discovery.js"></script><script defer src="/assets/main.js"></script>'
         ),
     }
     for slot, content in slots.items():

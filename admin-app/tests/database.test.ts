@@ -32,13 +32,16 @@ async function rpc<T = string>(name: string, args: unknown[]) {
 }
 beforeAll(async () => {
   await db.exec(
-    "create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;",
+    "create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;",
   );
   await db.exec(
     fs.readFileSync("supabase/migrations/001_operations.sql", "utf8"),
   );
   await db.exec(
     fs.readFileSync("supabase/migrations/003_dashboard.sql", "utf8"),
+  );
+  await db.exec(
+    fs.readFileSync("supabase/migrations/004_public_callback_intake.sql", "utf8"),
   );
   await db.query("insert into auth.users(id) values($1),($2),($3)", [
     adminId,
@@ -260,6 +263,11 @@ describe("Persisted Postgres workflow and row-level security", () => {
       "update private.ingress_settings set secret_hash=encode(sha256(convert_to($1,'UTF8')),'hex')",
       ["qa-only-ingress-secret"],
     );
+    const legacySecretCheck = (await db.query<{ stored: string; calculated: string }>(
+      "select secret_hash as stored,encode(pg_catalog.sha256(pg_catalog.convert_to($1,'UTF8')),'hex') as calculated from private.ingress_settings where id is true",
+      ["qa-only-ingress-secret"],
+    )).rows[0];
+    expect(legacySecretCheck.stored).toBe(legacySecretCheck.calculated);
     await asUser(null, "anon");
     const key = crypto.randomUUID();
     const payload = {
@@ -318,6 +326,104 @@ describe("Persisted Postgres workflow and row-level security", () => {
     ).rows[0];
     expect(row.details.mobile).toBe(payload.phone);
     expect(row.details.destinations).toBe("Kerala");
+  });
+  it("stores callback requests with immutable consent evidence and employee-only visibility", async () => {
+    await db.exec("reset role");
+    await db.query(
+      "update private.callback_ingress_settings set secret_hash=encode(sha256(convert_to($1,'UTF8')),'hex')",
+      ["callback-qa-only-secret"],
+    );
+    const key = crypto.randomUUID();
+    const rateKey = "callback:" + "a".repeat(64);
+    const payload = {
+      mobile: "+919876543210",
+      destination: "Kerala",
+      contact_consent: true,
+      contact_consent_text: "Contact me about my holiday enquiry.",
+    };
+    // A key used by the existing full-enquiry RPC is not a callback retry.
+    await db.query("insert into private.ingress_keys(key,enquiry_id) values($1,$2)", [key, enquiryId]);
+    await asUser(null, "anon");
+    await expect(
+      rpc("receive_public_callback", ["wrong-secret", key, rateKey, payload]),
+    ).rejects.toThrow(/disabled/);
+    await expect(
+      rpc("receive_public_callback", ["callback-qa-only-secret", crypto.randomUUID(), rateKey, { ...payload, contact_consent: false }]),
+    ).rejects.toThrow(/Invalid callback details/);
+
+    const [first, retry] = await Promise.all([
+      rpc("receive_public_callback", ["callback-qa-only-secret", key, rateKey, payload]),
+      rpc("receive_public_callback", ["callback-qa-only-secret", key, rateKey, payload]),
+    ]);
+    expect(retry).toBe(first);
+    await expect(db.query("select * from public.enquiries where id=$1", [first])).rejects.toThrow();
+    await expect(db.query("select * from public.callback_consent_evidence where enquiry_id=$1", [first])).rejects.toThrow();
+
+    await asUser(strangerId);
+    expect((await db.query("select id from enquiries where id=$1", [first])).rows).toHaveLength(0);
+    expect((await db.query("select enquiry_id from callback_consent_evidence where enquiry_id=$1", [first])).rows).toHaveLength(0);
+    await asUser(adminId);
+    expect((await db.query("select id from enquiries where id=$1", [first])).rows).toHaveLength(1);
+    const lead = (await db.query<{ title: string; status: string; details: Record<string, unknown> }>(
+      "select title,status,details from enquiries where id=$1", [first],
+    )).rows[0];
+    expect(lead.status).toBe("New");
+    expect(lead.details.source).toBe("homepage_callback");
+    expect(lead.details.mobile).toBe(payload.mobile);
+    expect(lead.details.destinations).toBe("Kerala");
+    const evidence = (await db.query<{ consent_text: string; consented_at: string }>(
+      "select consent_text,consented_at from callback_consent_evidence where enquiry_id=$1", [first],
+    )).rows[0];
+    expect(evidence.consent_text).toBe(payload.contact_consent_text);
+    expect(evidence.consented_at).toBeTruthy();
+    await expect(db.query(
+      "update callback_consent_evidence set consent_text='changed' where enquiry_id=$1", [first],
+    )).rejects.toThrow();
+    await rpc("save_enquiry", [first, {
+      ...enquiry,
+      name: "Website callback request",
+      mobile: payload.mobile,
+      whatsapp: payload.mobile,
+      departure_city: "Not provided",
+      destinations: payload.destination,
+      adults: 1,
+      children: 0,
+      children_ages: [],
+      status: "Contacted",
+      source: "homepage_callback",
+    }]);
+    await db.query(
+      "insert into enquiry_activities(enquiry_id,kind,body) values($1,'Callback completed','Synthetic callback follow-up recorded')",
+      [first],
+    );
+    const followedUp = (await db.query<{ status: string; source: string }>(
+      "select status,details->>'source' as source from enquiries where id=$1", [first],
+    )).rows[0];
+    expect(followedUp.status).toBe("Contacted");
+    expect(followedUp.source).toBe("homepage_callback");
+    expect((await db.query("select enquiry_id from callback_consent_evidence where enquiry_id=$1", [first])).rows).toHaveLength(1);
+  });
+  it("enforces the callback ingress hourly rate limit in the database", async () => {
+    await db.exec("reset role");
+    await db.query(
+      "update private.callback_ingress_settings set secret_hash=encode(sha256(convert_to($1,'UTF8')),'hex')",
+      ["callback-rate-qa-secret"],
+    );
+    await asUser(null, "anon");
+    const rateKey = "callback:" + "b".repeat(64);
+    const payload = {
+      mobile: "+919876543210",
+      destination: "",
+      contact_consent: true,
+      contact_consent_text: "Contact me about my holiday enquiry.",
+    };
+    for (let i = 0; i < 8; i++) {
+      await rpc("receive_public_callback", ["callback-rate-qa-secret", crypto.randomUUID(), rateKey, payload]);
+    }
+    await expect(
+      rpc("receive_public_callback", ["callback-rate-qa-secret", crypto.randomUUID(), rateKey, payload]),
+    ).rejects.toThrow(/Callback rate limit exceeded/);
+    await asUser(adminId);
   });
   it("rejects unapproved PDF registration and revokes deactivated staff access", async () => {
     await asUser(adminId);

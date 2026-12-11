@@ -21,9 +21,27 @@ jobs:
         with:
           python-version: '3.12'
       - run: python build_site.py
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: pnpm
+          cache-dependency-path: admin-app/pnpm-lock.yaml
+      - name: Install admin application dependencies
+        working-directory: admin-app
+        run: pnpm install --frozen-lockfile
+      - name: Check admin application types
+        working-directory: admin-app
+        run: pnpm run typecheck
+      - name: Lint admin application
+        working-directory: admin-app
+        run: pnpm run lint
+      - name: Run admin application and database tests
+        working-directory: admin-app
+        run: pnpm run test
       - run: node scripts/prepare-seo.cjs
       - run: python scripts/test_photo_sources.py
       - run: python scripts/validate.py
@@ -42,3 +60,6 @@ jobs:
           scripts/workflow-safety.test.cjs
           scripts/favicon.test.cjs
           scripts/legal-policy-publication.test.cjs
+          scripts/callback-form.test.cjs
+          scripts/callback-preview-config.test.cjs
+          workers/callback-intake/test/callback-intake.test.mjs

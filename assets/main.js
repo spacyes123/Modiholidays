@@ -1,6 +1,25 @@
 (() => {
   'use strict';
   const config = window.MODI_HOLIDAYS_CONFIG || {};
+  const loadTurnstile = () => {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    if (!window.__modiTurnstileReady) {
+      window.__modiTurnstileReady = new Promise((resolve, reject) => {
+        let script = document.querySelector('script[data-modi-turnstile]');
+        if (!script) {
+          script = document.createElement('script');
+          script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+          script.async = true;
+          script.dataset.modiTurnstile = 'true';
+          document.head.append(script);
+        }
+        script.addEventListener('load', () => window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile unavailable')), { once: true });
+        script.addEventListener('error', () => reject(new Error('Turnstile failed to load')), { once: true });
+        if (window.turnstile) resolve(window.turnstile);
+      });
+    }
+    return window.__modiTurnstileReady;
+  };
   const intakeEndpoint = (() => {
     try {
       const endpoint = new URL(String(config.publicEnquiryEndpoint || ''));
@@ -26,6 +45,113 @@
   });
   document.querySelectorAll('[data-phone]').forEach(el => el.textContent = config.businessPhoneDisplay || 'Phone setup pending');
   document.querySelectorAll('[data-location]').forEach(el => el.textContent = config.baseLocation || 'Business location setup pending');
+
+  const callbackForm = document.querySelector('#homepage-callback-form');
+  if (callbackForm) {
+    const callbackEndpoint = (() => {
+      try {
+        const endpoint = new URL(String(config.publicCallbackEndpoint || ''));
+        if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== '/api/public/callback') return '';
+        return endpoint.href;
+      } catch { return ''; }
+    })();
+    const callbackSiteKey = String(config.callbackTurnstileSiteKey || '');
+    const callbackAllowedOrigin = String(config.callbackAllowedOrigin || '');
+    const callbackOriginMatches = (() => {
+      try {
+        const origin = new URL(callbackAllowedOrigin);
+        return origin.protocol === 'https:' && !origin.username && !origin.password && !origin.search && !origin.hash && origin.pathname === '/' && origin.origin === callbackAllowedOrigin && window.location.origin === callbackAllowedOrigin;
+      } catch { return false; }
+    })();
+    const callbackStatus = callbackForm.querySelector('#callback-status-message');
+    const callbackFallbackCopy = callbackForm.querySelector('#callback-fallback-copy');
+    const callbackFallbackEnding = callbackForm.querySelector('#callback-fallback-ending');
+    const callbackButton = callbackForm.querySelector('.callback-submit');
+    const consent = callbackForm.querySelector('#callback-consent');
+    const captchaBox = callbackForm.querySelector('#callback-captcha');
+    const destination = callbackForm.querySelector('#callback-destination');
+    const mobile = callbackForm.querySelector('#callback-mobile');
+    const honeypot = callbackForm.querySelector('#callback-website');
+    const fallback = document.querySelector('[data-home-whatsapp]');
+    let captchaToken = '';
+    let captchaWidget;
+    let busy = false;
+    let previousFingerprint = '';
+    let idempotencyKey = '';
+    const updateReady = () => {
+      if (callbackButton) callbackButton.disabled = !callbackEndpoint || !callbackSiteKey || !callbackOriginMatches || !captchaToken || !consent?.checked || !callbackForm.checkValidity() || busy;
+    };
+    if (!callbackEndpoint || !callbackSiteKey || !callbackOriginMatches) {
+      if (callbackStatus) callbackStatus.textContent = 'The callback form is not active yet. Details are not sent or saved.';
+    } else {
+      if (callbackStatus) callbackStatus.textContent = 'Complete the secure verification and consent to request a callback. Your request is recorded only after the server confirms it.';
+      if (captchaBox) captchaBox.hidden = false;
+      loadTurnstile().then(turnstile => {
+        captchaWidget = turnstile.render(captchaBox, {
+          sitekey: callbackSiteKey,
+          action: 'homepage_callback',
+          callback: token => { captchaToken = token; updateReady(); },
+          'expired-callback': () => { captchaToken = ''; updateReady(); },
+          'error-callback': () => { captchaToken = ''; updateReady(); if (callbackStatus) callbackStatus.textContent = 'Secure verification could not be completed. You may contact us on WhatsApp instead.'; }
+        });
+      }).catch(() => {
+        if (callbackStatus) callbackStatus.textContent = 'Secure verification could not load. No callback details were sent. Please use WhatsApp instead.';
+      });
+      callbackForm.addEventListener('input', updateReady);
+      callbackForm.addEventListener('change', updateReady);
+      callbackForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (busy || !callbackForm.reportValidity() || !consent?.checked || !captchaToken || !callbackEndpoint || !callbackOriginMatches) return;
+        const cleanMobile = String(mobile.value || '').trim();
+        const cleanDestination = String(destination.value || '').trim();
+        const fingerprint = JSON.stringify([cleanMobile, cleanDestination, consent.checked]);
+        if (fingerprint !== previousFingerprint) {
+          previousFingerprint = fingerprint;
+          idempotencyKey = crypto.randomUUID();
+        }
+        const submitToken = captchaToken;
+        busy = true;
+        updateReady();
+        if (callbackStatus) callbackStatus.textContent = 'Submitting your callback request securely…';
+        try {
+          const response = await fetch(callbackEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mobile: cleanMobile,
+              destination: cleanDestination,
+              contactConsent: true,
+              idempotencyKey,
+              captchaToken: submitToken,
+              website: honeypot?.value || ''
+            }),
+            signal: AbortSignal.timeout(15000)
+          });
+          const result = await response.json();
+          if (!response.ok || result.ok !== true || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result.enquiryId || '')) {
+            throw new Error(result.error || 'Callback request could not be confirmed.');
+          }
+          if (callbackStatus) callbackStatus.textContent = 'Your callback request was recorded for the Modi Holidays team. This is not a booking confirmation.';
+          if (callbackFallbackCopy) callbackFallbackCopy.textContent = 'Need to add information?';
+          if (callbackFallbackEnding) callbackFallbackEnding.textContent = '.';
+        } catch (error) {
+          if (fallback) {
+            const message = `Hello Modi Holidays, I tried to request a callback about my holiday enquiry.\nMobile: ${cleanMobile}\nPreferred destination: ${cleanDestination || 'Not specified'}`;
+            fallback.href = makeUrl(message);
+            fallback.textContent = 'Continue with WhatsApp';
+          }
+          if (callbackFallbackCopy) callbackFallbackCopy.textContent = 'Alternatively,';
+          if (callbackFallbackEnding) callbackFallbackEnding.textContent = '.';
+          if (callbackStatus) callbackStatus.textContent = `${error instanceof Error ? error.message : 'The callback request could not be confirmed.'} Your details have not been confirmed as saved. You can retry or use WhatsApp below.`;
+        } finally {
+          busy = false;
+          captchaToken = '';
+          if (window.turnstile && captchaWidget !== undefined) window.turnstile.reset(captchaWidget);
+          updateReady();
+        }
+      });
+    }
+  }
 
   const nav = document.querySelector('.nav'), toggle = document.querySelector('.menu-toggle');
   const closeDestinations = () => document.querySelectorAll('.destination-toggle').forEach(button => {
@@ -73,9 +199,7 @@
     form.querySelector('button[type="submit"]').before(consentLabel);
     const honey = document.createElement('input'); honey.name = 'website'; honey.type = 'text'; honey.tabIndex = -1; honey.autocomplete = 'off'; honey.hidden = true; form.append(honey);
     const box = document.createElement('div'); form.querySelector('button[type="submit"]').before(box);
-    const script = document.createElement('script'); script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; script.async = true;
-    script.onload = () => { captchaWidget = window.turnstile.render(box, {sitekey: config.turnstileSiteKey, action: 'enquiry', callback: token => {captchaToken = token;}, 'expired-callback': () => {captchaToken = '';}}); };
-    script.onerror = () => {if (status) status.textContent = 'Enquiry verification could not load. You can still prepare a WhatsApp message.';}; document.head.append(script);
+    loadTurnstile().then(turnstile => { captchaWidget = turnstile.render(box, {sitekey: config.turnstileSiteKey, action: 'enquiry', callback: token => {captchaToken = token;}, 'expired-callback': () => {captchaToken = '';}}); }).catch(() => {if (status) status.textContent = 'Enquiry verification could not load. You can still prepare a WhatsApp message.';});
   }
   form.addEventListener('submit', async event => {
     event.preventDefault();
