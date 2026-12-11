@@ -61,4 +61,5 @@ jobs:
           scripts/favicon.test.cjs
           scripts/legal-policy-publication.test.cjs
           scripts/callback-form.test.cjs
+          scripts/callback-preview-config.test.cjs
           workers/callback-intake/test/callback-intake.test.mjs
