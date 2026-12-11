@@ -24,10 +24,13 @@ test('homepage callback form has the approved short fields and catalogue destina
   assert.match(mobile, /autocomplete="tel"/);
   assert.match(mobile, /\brequired\b/);
   const phonePattern = mobile.match(/pattern="([^"]+)"/)?.[1];
-  assert.equal(phonePattern, '(?:\\+?91[ -]?)?[6-9][0-9]{4}[ -]?[0-9]{5}');
-  const indianMobile = new RegExp(`^(?:${phonePattern})$`);
+  assert.equal(phonePattern, '(?:\\+?91[\\x20\\x2d]?)?[6-9][0-9]{4}[\\x20\\x2d]?[0-9]{5}');
+  assert.ok(sourceGenerator.includes('[\\\\x20\\\\x2d]'));
+  assert.doesNotMatch(sourceGenerator, /\[ -\]/);
+  const indianMobile = new RegExp(`^(?:${phonePattern})$`, 'v');
   assert.equal(indianMobile.test('9876543210'), true);
   assert.equal(indianMobile.test('+91 98765 43210'), true);
+  assert.equal(indianMobile.test('98765-43210'), true);
   assert.equal(indianMobile.test('123'), false);
   assert.equal(indianMobile.test('1234567890'), false);
   assert.match(html, /<label class="callback-consent"[^>]*><input id="callback-consent"[^>]*type="checkbox"[^>]*required> <span>Contact me about my holiday enquiry\.<\/span><\/label>/);
@@ -38,6 +41,22 @@ test('homepage callback form has the approved short fields and catalogue destina
   assert.match(sourceGenerator, /id="callback-readiness"[^\n]*role="status"[^\n]*aria-live="polite"/);
   assert.match(sourceGenerator, /callback-captcha/);
   assert.match(sourceGenerator, /callback-website/);
+  assert.equal(sourceGenerator.split('<script defer src="/assets/main.js"></script>').length - 1, 1);
+});
+
+test('generated homepage loads callback initialization once after config and callback form markup', () => {
+  const html = fs.readFileSync(path.join(artifact, 'index.html'), 'utf8');
+  const configAt = html.indexOf('src="assets/config.js"');
+  const formAt = html.indexOf('id="homepage-callback-form"');
+  const mainTag = '<script defer src="/assets/main.js"></script>';
+  const mainAt = html.indexOf(mainTag);
+  assert.ok(configAt >= 0, 'homepage config.js is present');
+  assert.ok(formAt >= 0 && formAt < mainAt, 'callback form markup precedes initialization');
+  assert.ok(configAt < mainAt, 'config.js precedes initialization');
+  assert.equal(html.split(mainTag).length - 1, 1, 'homepage initializes main.js exactly once');
+  assert.match(sourceScript, /action:\s*'homepage_callback'/);
+  assert.match(sourceScript, /callbackButton\.disabled\s*=\s*!callbackEndpoint\s*\|\|\s*!callbackSiteKey\s*\|\|\s*!callbackOriginMatches\s*\|\|\s*!captchaToken\s*\|\|\s*!consent\?\.checked\s*\|\|\s*!callbackForm\.checkValidity\(\)/);
+  assert.equal((sourceScript.match(/querySelector\('#homepage-callback-form'\)/g) || []).length, 1);
 });
 
 test('callback intake stays disabled and cannot submit or leak fields into analytics before a secure endpoint exists', () => {

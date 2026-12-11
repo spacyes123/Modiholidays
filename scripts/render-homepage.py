@@ -161,7 +161,7 @@ def callback_section():
           <datalist id="callback-destination-options">{suggestions}</datalist>
         </label>
         <label for="callback-mobile">Mobile number <span>(required, India)</span>
-          <input id="callback-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" required pattern="(?:\\+?91[ -]?)?[6-9][0-9]{{4}}[ -]?[0-9]{{5}}" maxlength="16" placeholder="+91 98765 43210" title="Enter a valid Indian mobile number, with or without the +91 country code.">
+          <input id="callback-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" required pattern="(?:\\+?91[\\x20\\x2d]?)?[6-9][0-9]{{4}}[\\x20\\x2d]?[0-9]{{5}}" maxlength="16" placeholder="+91 98765 43210" title="Enter a valid Indian mobile number, with or without the +91 country code.">
         </label>
         <label class="callback-consent" for="callback-consent"><input id="callback-consent" name="contactConsent" type="checkbox" required> <span>Contact me about my holiday enquiry.</span></label>
         <div id="callback-captcha" class="callback-captcha" hidden aria-label="Callback request verification"></div>
@@ -314,7 +314,7 @@ if __name__ == '__main__':
         '<!-- cloud-discovery:calendar -->': calendar_section(),
         '<!-- cloud-discovery:scheduled -->': scheduled_section(),
         '<!-- cloud-discovery:dialog -->': (
-            DIALOG + '\n<script defer src="/assets/bespoke/holiday-discovery.js"></script>'
+            DIALOG + '\n<script defer src="/assets/bespoke/holiday-discovery.js"></script><script defer src="/assets/main.js"></script>'
         ),
     }
     for slot, content in slots.items():
