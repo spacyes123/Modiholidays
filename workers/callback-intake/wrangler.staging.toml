@@ -3,7 +3,7 @@ main = "src/index.mjs"
 compatibility_date = "2026-12-08"
 workers_dev = true
 
-# Intentionally empty until the owner supplies the exact staging Pages origin.
+# Exact stable Pages branch alias for the staging website.
 # Secrets are created with `wrangler secret put` and never stored in this file.
 [vars]
-ALLOWED_ORIGINS = ""
+ALLOWED_ORIGINS = "https://feature-callback-lead-form.modi-holidays-staging.pages.dev"

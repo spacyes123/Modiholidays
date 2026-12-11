@@ -12,6 +12,7 @@ window.MODI_HOLIDAYS_CONFIG = {
   turnstileSiteKey: "", // Existing full-enquiry widget site key
   publicCallbackEndpoint: "", // Keep empty until staging Worker, RPC and staff visibility are verified
   callbackTurnstileSiteKey: "", // Staging-host Turnstile site key; action homepage_callback
+  callbackAllowedOrigin: "", // Exact staging branch alias; never populated in production builds
   baseLocation: "Mumbai, Maharashtra, India",
   responsePromise: "We usually respond during business hours.",
   defaultMessage: "Hello Modi Holidays, I would like help planning a holiday."

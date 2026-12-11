@@ -178,7 +178,7 @@ function assemble(outputArgument, options = {}) {
     fs.writeFileSync(path.join(output, name), html, 'utf8');
   }
 
-  const callbackConfig = mode === 'deploy' ? getCallbackBuildConfig(options.env || process.env) : { endpoint: '', siteKey: '' };
+  const callbackConfig = mode === 'deploy' ? getCallbackBuildConfig(options.env || process.env) : { endpoint: '', siteKey: '', allowedOrigin: '' };
   copyPublicTree(path.join(ROOT, 'assets'), path.join(output, 'assets'), includePolicies, callbackConfig);
   copyPublicTree(path.join(ROOT, 'tours'), path.join(output, 'tours'), includePolicies, callbackConfig);
   const reviewPages = mode === 'review' ? approvedPolicyPagesFromStaging(ROOT) : null;

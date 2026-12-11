@@ -56,6 +56,13 @@
       } catch { return ''; }
     })();
     const callbackSiteKey = String(config.callbackTurnstileSiteKey || '');
+    const callbackAllowedOrigin = String(config.callbackAllowedOrigin || '');
+    const callbackOriginMatches = (() => {
+      try {
+        const origin = new URL(callbackAllowedOrigin);
+        return origin.protocol === 'https:' && !origin.username && !origin.password && !origin.search && !origin.hash && origin.pathname === '/' && origin.origin === callbackAllowedOrigin && window.location.origin === callbackAllowedOrigin;
+      } catch { return false; }
+    })();
     const callbackStatus = callbackForm.querySelector('#callback-status-message');
     const callbackFallbackCopy = callbackForm.querySelector('#callback-fallback-copy');
     const callbackFallbackEnding = callbackForm.querySelector('#callback-fallback-ending');
@@ -72,9 +79,9 @@
     let previousFingerprint = '';
     let idempotencyKey = '';
     const updateReady = () => {
-      if (callbackButton) callbackButton.disabled = !callbackEndpoint || !callbackSiteKey || !captchaToken || !consent?.checked || !callbackForm.checkValidity() || busy;
+      if (callbackButton) callbackButton.disabled = !callbackEndpoint || !callbackSiteKey || !callbackOriginMatches || !captchaToken || !consent?.checked || !callbackForm.checkValidity() || busy;
     };
-    if (!callbackEndpoint || !callbackSiteKey) {
+    if (!callbackEndpoint || !callbackSiteKey || !callbackOriginMatches) {
       if (callbackStatus) callbackStatus.textContent = 'The callback form is not active yet. Details are not sent or saved.';
     } else {
       if (callbackStatus) callbackStatus.textContent = 'Complete the secure verification and consent to request a callback. Your request is recorded only after the server confirms it.';
@@ -94,7 +101,7 @@
       callbackForm.addEventListener('change', updateReady);
       callbackForm.addEventListener('submit', async event => {
         event.preventDefault();
-        if (busy || !callbackForm.reportValidity() || !consent?.checked || !captchaToken || !callbackEndpoint) return;
+        if (busy || !callbackForm.reportValidity() || !consent?.checked || !captchaToken || !callbackEndpoint || !callbackOriginMatches) return;
         const cleanMobile = String(mobile.value || '').trim();
         const cleanDestination = String(destination.value || '').trim();
         const fingerprint = JSON.stringify([cleanMobile, cleanDestination, consent.checked]);
